@@ -31,6 +31,14 @@ public class Peg {
         return stack.peek();
     }
 
+    public boolean isEmpty() {
+        return stack.isEmpty();
+    }
+
+    public int size() {
+        return stack.size();
+    }
+
     @Override
     public String toString() {
         return name + stack.toString();
