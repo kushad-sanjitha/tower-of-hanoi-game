@@ -5,6 +5,7 @@ import com.example.hanoi.towerofhanoi.model.GameState;
 import com.example.hanoi.towerofhanoi.model.Peg;
 
 import java.util.Deque;
+import java.util.Iterator;
 
 public class FinalStateChecker {
     public boolean isSolved(GameState state, String targetPegName, int numDisks) {
@@ -14,17 +15,16 @@ public class FinalStateChecker {
 
         Deque<Disk> stack = targetPeg.getStack();
 
-        if (stack.size() != numDisks) {
-            return false;
-        }
+        if (stack.size() != numDisks) return false;
 
-        int previous = Integer.MIN_VALUE;
+        int expectedSize = 1;
+
 
         for (Disk disk : stack) {
-            if (disk.getSize() < previous) {
+            if (disk.getSize() != expectedSize) {
                 return false;
             }
-            previous = disk.getSize();
+            expectedSize++;
         }
 
         return true;
