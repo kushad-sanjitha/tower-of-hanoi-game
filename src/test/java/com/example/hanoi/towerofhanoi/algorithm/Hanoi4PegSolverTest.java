@@ -2,6 +2,8 @@ package com.example.hanoi.towerofhanoi.algorithm;
 
 import com.example.hanoi.towerofhanoi.model.Move;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
@@ -45,4 +47,13 @@ class Hanoi4PegSolverTest {
         assertThrows(IllegalArgumentException.class, () -> Hanoi4PegSolver.solve(2, "A", "B", null, "D"));
         assertThrows(IllegalArgumentException.class, () -> Hanoi4PegSolver.solve(2, "A", "B", "C", null));
     }
+
+    @ParameterizedTest
+    @ValueSource(ints = {3, 5, 10, 20})
+    void testOptimalKBranchCoverage(int n) {
+        List<Move> moves = Hanoi4PegSolver.solve(n, "A", "B", "C", "D");
+        assertNotNull(moves);
+        assertFalse(moves.isEmpty());
+    }
+
 }
