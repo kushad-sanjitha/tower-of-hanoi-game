@@ -1,5 +1,6 @@
 package com.example.hanoi.towerofhanoi.integration;
 
+import com.example.hanoi.towerofhanoi.algorithm.Hanoi3PegSolver;
 import com.example.hanoi.towerofhanoi.algorithm.Hanoi4PegSolver;
 import com.example.hanoi.towerofhanoi.engine.FinalStateChecker;
 import com.example.hanoi.towerofhanoi.engine.GameEngine;
@@ -116,4 +117,32 @@ class HanoiPegSimulationTest {
         Move illegalMove = new Move("A", "B");
         assertThrows(RuntimeException.class, () -> engine.executeSingleMove(state, illegalMove));
     }
+
+    @ParameterizedTest(name = "3-Peg Full game simulation with {0} disks")
+    @ValueSource(ints = {1, 2, 3, 4, 5, 6})
+    void test3PegSolverFullSimulation(int numDisks) {
+        state = new GameState(3, numDisks);
+        state.addPeg(new Peg("A"));
+        state.addPeg(new Peg("B"));
+        state.addPeg(new Peg("C"));
+
+        Peg pegA = state.getPeg("A");
+        for (int i = numDisks; i >= 1; i--) pegA.push(new Disk(i));
+
+        engine = new GameEngine();
+        checker = new FinalStateChecker();
+
+        List<Move> moves = Hanoi3PegSolver.solve(numDisks, "A", "C", "B");
+
+        assertDoesNotThrow(() -> engine.applyMoves(state, moves));
+        assertTrue(checker.isSolved(state, "C", numDisks));
+
+        // Ensure all other pegs are empty
+        for (Peg peg : state.getPegs().values()) {
+            if (!peg.getName().equals("C")) {
+                assertTrue(peg.getStack().isEmpty());
+            }
+        }
+    }
+
 }
