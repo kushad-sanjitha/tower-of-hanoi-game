@@ -1,14 +1,15 @@
 package com.example.hanoi.towerofhanoi.service;
 
+import com.example.hanoi.towerofhanoi.enums.AlgorithmType;
 import com.example.hanoi.towerofhanoi.model.Move;
 import java.util.List;
 
-public record AlgorithmSolution(String algorithmName, List<Move> moves) {
-    public AlgorithmSolution(String algorithmName, List<Move> moves) {
+public record AlgorithmSolution(AlgorithmType algorithmType, List<Move> moves) {
+    public AlgorithmSolution(AlgorithmType algorithmType, List<Move> moves) {
         if (moves == null) {
             throw new IllegalArgumentException("Moves list cannot be null");
         }
-        this.algorithmName = algorithmName;
+        this.algorithmType = algorithmType;
         this.moves = List.copyOf(moves);
     }
 
@@ -16,10 +17,14 @@ public record AlgorithmSolution(String algorithmName, List<Move> moves) {
         return moves.size();
     }
 
+    public String algorithmName() {
+        return algorithmType.getDisplayName();
+    }
+
     @Override
     public String toString() {
         return "AlgorithmSolution{" +
-                "algorithmName='" + algorithmName + '\'' +
+                "algorithmName='" + algorithmType.getDisplayName() + '\'' +
                 ", moveCount=" + moves.size() +
                 '}';
     }
