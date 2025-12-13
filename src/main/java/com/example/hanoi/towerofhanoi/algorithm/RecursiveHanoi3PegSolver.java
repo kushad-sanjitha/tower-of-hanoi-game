@@ -5,7 +5,7 @@ import com.example.hanoi.towerofhanoi.model.Move;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Hanoi3PegSolver {
+public class RecursiveHanoi3PegSolver {
 
     public static List<Move> solve(int n, String source, String target, String auxiliary) {
         if (source == null || target == null || auxiliary == null) {
