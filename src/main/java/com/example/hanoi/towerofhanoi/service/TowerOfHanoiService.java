@@ -1,6 +1,7 @@
 package com.example.hanoi.towerofhanoi.service;
 
 import com.example.hanoi.towerofhanoi.algorithm.*;
+import com.example.hanoi.towerofhanoi.database.DatabaseSetup;
 import com.example.hanoi.towerofhanoi.engine.*;
 import com.example.hanoi.towerofhanoi.enums.AlgorithmType;
 import com.example.hanoi.towerofhanoi.enums.ErrorType;
@@ -19,12 +20,22 @@ public class TowerOfHanoiService {
     private GameEngine gameEngine = new GameEngine();
     private MoveValidator validator = new MoveValidator();
 
+    private PlayerScoreService playerScoreService;
+    private long gameStartTime;
+
+    public TowerOfHanoiService() {
+        this.playerScoreService = new PlayerScoreService();
+        DatabaseSetup.initializeDatabase();
+    }
+
     public GameState startNewGame(GameConfig config) {
         if (config == null) {
             throw new IllegalArgumentException("GameConfig cannot be null");
         }
 
         this.currentConfig = config;
+
+        this.gameStartTime = System.currentTimeMillis();
 
         currentGameState = new GameState(config.getDiskCount(), config.getPegCount());
 
@@ -98,6 +109,20 @@ public class TowerOfHanoiService {
                 result.setValid(true);
                 result.setMessage("CONGRATULATIONS! You solved it optimally!");
                 currentGameState = testState;
+
+                long gameDuration = System.currentTimeMillis() - gameStartTime;
+                boolean isOptimal = (userMoveCount == optimalMoveCount);
+
+                PlayerScore score = new PlayerScore(
+                        currentConfig.getPlayerName(),
+                        currentConfig.getDiskCount(),
+                        currentConfig.getPegCount(),
+                        userMoveCount,
+                        isOptimal,
+                        gameDuration
+                );
+                playerScoreService.savePlayerScore(score);
+
             } else {
                 result.setValid(false);
                 result.setMessage(ErrorType.INCOMPLETE_SOLUTION.getFormattedMessage());
