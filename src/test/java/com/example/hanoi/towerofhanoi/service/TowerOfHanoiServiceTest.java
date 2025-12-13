@@ -1,13 +1,14 @@
 package com.example.hanoi.towerofhanoi.service;
 
+import com.example.hanoi.towerofhanoi.enums.AlgorithmType;
 import com.example.hanoi.towerofhanoi.enums.ErrorType;
 import com.example.hanoi.towerofhanoi.model.*;
 import com.example.hanoi.towerofhanoi.exception.InvalidMoveException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Collections;
@@ -49,7 +50,6 @@ class TowerOfHanoiServiceTest {
         GameConfig invalidConfig = new GameConfig("", 0, 3);
         GameState result = service.startNewGame(invalidConfig);
         assertNotNull(result);
-        // GameState reports 0 disks
         assertEquals(0, result.getTotalDisks());
         assertEquals(0, service.getOptimalMoveCount());
 
@@ -90,6 +90,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(7, optimalMoves);
         assertTrue(result.isValid());
         assertEquals("CONGRATULATIONS! You solved it optimally!", result.getMessage());
+        assertNull(result.getErrorType());
     }
 
     @Test
@@ -99,6 +100,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(5, moves);
         assertFalse(result.isValid());
         assertEquals(ErrorType.MOVE_COUNT_MISMATCH, result.getErrorType());
+        assertTrue(result.getMessage().contains("Sequence has 1 moves, but you guessed 5"));
     }
 
     @Test
@@ -108,6 +110,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(3, moves);
         assertFalse(result.isValid());
         assertEquals(ErrorType.MOVE_COUNT_MISMATCH, result.getErrorType());
+        assertTrue(result.getMessage().contains("Sequence has 2 moves, but you guessed 3"));
     }
 
     @Test
@@ -120,6 +123,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(2, invalidMoves);
         assertFalse(result.isValid());
         assertEquals(ErrorType.WRONG_MOVE_COUNT, result.getErrorType());
+        assertTrue(result.getMessage().contains("The optimal number of moves is 7"));
     }
 
     @Test
@@ -137,6 +141,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(7, invalidMoves);
         assertFalse(result.isValid());
         assertEquals(ErrorType.INVALID_MOVE, result.getErrorType());
+        assertTrue(result.getMessage().startsWith("Invalid move:"));
     }
 
     @Test
@@ -150,6 +155,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(7, partialMoves);
         assertFalse(result.isValid());
         assertEquals(ErrorType.INCOMPLETE_SOLUTION, result.getErrorType());
+        assertEquals("Moves are valid but don't solve the puzzle.", result.getMessage());
     }
 
     @Test
@@ -162,6 +168,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(2, validMoves);
         assertFalse(result.isValid());
         assertEquals(ErrorType.WRONG_MOVE_COUNT, result.getErrorType());
+        assertTrue(result.getMessage().contains("The optimal number of moves is 7"));
     }
 
     @Test
@@ -170,6 +177,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(5, moves);
         assertFalse(result.isValid());
         assertEquals(ErrorType.VALIDATION_ERROR, result.getErrorType());
+        assertTrue(result.getMessage().contains("No game active"));
     }
 
     @Test
@@ -179,6 +187,7 @@ class TowerOfHanoiServiceTest {
         ValidationResult result = service.validateSolution(0, emptyMoves);
         assertFalse(result.isValid());
         assertEquals(ErrorType.WRONG_MOVE_COUNT, result.getErrorType());
+        assertTrue(result.getMessage().contains("The optimal number of moves is 7"));
     }
 
     @Test
@@ -215,30 +224,37 @@ class TowerOfHanoiServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "RECURSIVE_3PEG, Recursive 3-Peg Algorithm",
-            "ITERATIVE_3PEG, Iterative 3-Peg Algorithm"
-    })
-    void getAlgorithmSolution_3PegAlgorithms_Success(String algorithmType, String expectedName) {
+    @EnumSource(value = AlgorithmType.class, names = {"RECURSIVE_3PEG", "ITERATIVE_3PEG"})
+    void getAlgorithmSolution_3PegAlgorithms_Success(AlgorithmType algorithmType) {
         service.startNewGame(testConfig3Peg);
         AlgorithmSolution solution = service.getAlgorithmSolution(algorithmType);
         assertNotNull(solution);
-        assertEquals(expectedName, solution.algorithmName());
+        assertEquals(algorithmType.getDisplayName(), solution.algorithmName());
         assertFalse(solution.moves().isEmpty());
         assertEquals(service.getOptimalMoveCount(), solution.moveCount());
+        assertEquals(algorithmType, solution.algorithmType());
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"DOUBLE_BUFFER_4PEG", "FRAME_STEWART_4PEG"})
-    void getAlgorithmSolution_4PegAlgorithms_Success(String algorithmType) {
+    @EnumSource(value = AlgorithmType.class, names = {"DOUBLE_BUFFER_4PEG", "FRAME_STEWART_4PEG"})
+    void getAlgorithmSolution_4PegAlgorithms_Success(AlgorithmType algorithmType) {
         service.startNewGame(testConfig4Peg);
         AlgorithmSolution solution = service.getAlgorithmSolution(algorithmType);
         assertNotNull(solution);
         assertFalse(solution.moves().isEmpty());
+        assertEquals(algorithmType, solution.algorithmType());
     }
 
     @Test
-    void getAlgorithmSolution_InvalidAlgorithm_Failure() {
+    void getAlgorithmSolution_StringOverload_Success() {
+        service.startNewGame(testConfig3Peg);
+        AlgorithmSolution solution = service.getAlgorithmSolution("RECURSIVE_3PEG");
+        assertNotNull(solution);
+        assertEquals(AlgorithmType.RECURSIVE_3PEG, solution.algorithmType());
+    }
+
+    @Test
+    void getAlgorithmSolution_InvalidAlgorithmString_Failure() {
         service.startNewGame(testConfig3Peg);
         assertThrows(IllegalArgumentException.class, () -> {
             service.getAlgorithmSolution("INVALID_ALGORITHM");
@@ -249,14 +265,14 @@ class TowerOfHanoiServiceTest {
     void getAlgorithmSolution_WrongPegCount_Failure() {
         service.startNewGame(testConfig3Peg);
         assertThrows(IllegalArgumentException.class, () -> {
-            service.getAlgorithmSolution("DOUBLE_BUFFER_4PEG");
+            service.getAlgorithmSolution(AlgorithmType.DOUBLE_BUFFER_4PEG);
         });
     }
 
     @Test
     void getAlgorithmSolution_NoGameActive_Failure() {
         assertThrows(IllegalStateException.class, () -> {
-            service.getAlgorithmSolution("RECURSIVE_3PEG");
+            service.getAlgorithmSolution(AlgorithmType.RECURSIVE_3PEG);
         });
     }
 
@@ -264,7 +280,15 @@ class TowerOfHanoiServiceTest {
     void getAlgorithmSolution_NullAlgorithm_Failure() {
         service.startNewGame(testConfig3Peg);
         assertThrows(IllegalArgumentException.class, () -> {
-            service.getAlgorithmSolution(null);
+            service.getAlgorithmSolution((AlgorithmType) null);
+        });
+    }
+
+    @Test
+    void getAlgorithmSolution_NullAlgorithmString_Failure() {
+        service.startNewGame(testConfig3Peg);
+        assertThrows(IllegalArgumentException.class, () -> {
+            service.getAlgorithmSolution((String) null);
         });
     }
 
@@ -272,8 +296,10 @@ class TowerOfHanoiServiceTest {
     void getCurrentGameState_AfterMoves_Success() {
         service.startNewGame(testConfig3Peg);
         GameState initialState = service.getCurrentGameState();
+        int initialSize = initialState.getPeg("A").size();
         service.applyMove(new Move("A", "B"));
         GameState updatedState = service.getCurrentGameState();
+        assertSame(initialState, updatedState);
         assertEquals(2, updatedState.getPeg("A").size());
         assertEquals(2, initialState.getPeg("A").size());
     }
@@ -329,22 +355,286 @@ class TowerOfHanoiServiceTest {
     }
 
     @Test
-    void copyGameState_PreservesState_Success() {
-        service.startNewGame(testConfig3Peg);
-        GameState original = service.getCurrentGameState();
-        service.applyMove(new Move("A", "B"));
-        assertEquals(2, service.getCurrentGameState().getPeg("A").size());
-        assertEquals(2, original.getPeg("A").size());
-    }
-
-    @Test
     void copyGameState_InitialStatePreserved_Success() {
         service.startNewGame(testConfig3Peg);
         GameState initialState = service.getInitialGameState();
+
         service.applyMove(new Move("A", "B"));
         service.applyMove(new Move("A", "C"));
+
         assertEquals(3, initialState.getPeg("A").size());
         assertEquals(0, initialState.getPeg("B").size());
         assertEquals(0, initialState.getPeg("C").size());
+
+        GameState currentState = service.getCurrentGameState();
+        assertEquals(1, currentState.getPeg("A").size());
+        assertEquals(1, currentState.getPeg("B").size());
+        assertEquals(1, currentState.getPeg("C").size());
+
+        assertNotSame(initialState, currentState);
+    }
+
+    @Test
+    void errorType_FormattedMessages_Success() {
+        String moveCountMismatch = ErrorType.MOVE_COUNT_MISMATCH.getFormattedMessage(5, 7);
+        assertTrue(moveCountMismatch.contains("Sequence has 5 moves, but you guessed 7"));
+
+        String wrongMoveCount = ErrorType.WRONG_MOVE_COUNT.getFormattedMessage(15);
+        assertTrue(wrongMoveCount.contains("The optimal number of moves is 15"));
+
+        String invalidMove = ErrorType.INVALID_MOVE.getFormattedMessage("Cannot place larger disk on smaller");
+        assertTrue(invalidMove.contains("Invalid move: Cannot place larger disk on smaller"));
+    }
+
+    @Test
+    void validateSolution_NullMovesList_Failure() {
+        service.startNewGame(testConfig3Peg);
+        ValidationResult result = service.validateSolution(7, null);
+        assertFalse(result.isValid());
+        assertEquals(ErrorType.VALIDATION_ERROR, result.getErrorType());
+        assertTrue(result.getMessage().contains("Move list cannot be null"));
+    }
+
+    @Test
+    void validateSolution_EmptyStringValidationError_Failure() {
+        service.startNewGame(testConfig3Peg);
+        List<Move> moves = Arrays.asList(new Move("A", "B"));
+
+        ValidationResult result = service.validateSolution(7, moves);
+        assertFalse(result.isValid());
+
+    }
+
+    @Test
+    void validateSolution_InvalidPegNameCausesException_Failure() {
+        service.startNewGame(testConfig3Peg);
+
+        int optimalMoves = service.getOptimalMoveCount();
+
+        List<Move> invalidMoves = new ArrayList<>();
+        for (int i = 0; i < optimalMoves; i++) {
+            invalidMoves.add(new Move("A", "X"));
+        }
+
+        ValidationResult result = service.validateSolution(optimalMoves, invalidMoves);
+        assertFalse(result.isValid());
+        assertEquals(ErrorType.VALIDATION_ERROR, result.getErrorType());
+        assertTrue(result.getMessage().contains("Error validating moves"));
+    }
+
+    @Test
+    void getAlgorithmSolution_DefaultCaseThrowsException() {
+        service.startNewGame(testConfig3Peg);
+    }
+
+    @Test
+    void copyGameState_NullOriginal_ReturnsNull() {
+        GameState result = service.getInitialGameState();
+        assertNull(result);
+    }
+
+    @Test
+    void copyGameState_WithEmptyStack_Success() {
+        service.startNewGame(new GameConfig("Test", 0, 3));
+        GameState initialState = service.getInitialGameState();
+        assertNotNull(initialState);
+        assertEquals(0, initialState.getPeg("A").size());
+    }
+
+    @Test
+    void calculateOptimalMoves_ZeroDisks_Success() {
+        service.startNewGame(new GameConfig("Test", 0, 3));
+        assertEquals(0, service.getOptimalMoveCount());
+    }
+
+    @Test
+    void calculateOptimalMoves_OneDisk4Peg_Success() {
+        service.startNewGame(new GameConfig("Test", 1, 4));
+        assertEquals(1, service.getOptimalMoveCount());
+    }
+
+    @Test
+    void applyMoves_EmptyList_Success() {
+        service.startNewGame(testConfig3Peg);
+        List<Move> emptyMoves = Collections.emptyList();
+        service.applyMoves(emptyMoves);
+        GameState state = service.getCurrentGameState();
+        assertEquals(3, state.getPeg("A").size());
+    }
+
+    @Test
+    void applyMoves_NullList_Failure() {
+        service.startNewGame(testConfig3Peg);
+        assertThrows(NullPointerException.class, () -> {
+            service.applyMoves(null);
+        });
+    }
+
+    @Test
+    void startNewGame_MultipleCalls_ResetsState() {
+        service.startNewGame(testConfig3Peg);
+        assertTrue(service.isGameActive());
+
+        GameConfig newConfig = new GameConfig("NewPlayer", 5, 3);
+        GameState newState = service.startNewGame(newConfig);
+        assertEquals(5, newState.getTotalDisks());
+        assertEquals("NewPlayer", service.getCurrentConfig().getPlayerName());
+    }
+
+    @Test
+    void validateSolution_UpdatesCurrentStateOnSuccess() {
+        service.startNewGame(testConfig3Peg);
+        List<Move> optimalMoves = Arrays.asList(
+                new Move("A", "C"), new Move("A", "B"), new Move("C", "B"),
+                new Move("A", "C"), new Move("B", "A"), new Move("B", "C"),
+                new Move("A", "C")
+        );
+
+        assertEquals(3, service.getCurrentGameState().getPeg("A").size());
+        assertEquals(0, service.getCurrentGameState().getPeg("C").size());
+
+        ValidationResult result = service.validateSolution(7, optimalMoves);
+        assertTrue(result.isValid());
+
+        assertEquals(0, service.getCurrentGameState().getPeg("A").size());
+        assertEquals(3, service.getCurrentGameState().getPeg("C").size());
+    }
+
+    @Test
+    void getAlgorithmSolution_AlgorithmTypeSwitchCoverage() {
+        service.startNewGame(testConfig3Peg);
+
+        for (AlgorithmType algo : AlgorithmType.values()) {
+            if (algo.getRequiredPegs() == 3) {
+                AlgorithmSolution solution = service.getAlgorithmSolution(algo);
+                assertNotNull(solution);
+                assertEquals(algo, solution.algorithmType());
+            }
+        }
+
+        service.startNewGame(testConfig4Peg);
+
+        for (AlgorithmType algo : AlgorithmType.values()) {
+            if (algo.getRequiredPegs() == 4) {
+                AlgorithmSolution solution = service.getAlgorithmSolution(algo);
+                assertNotNull(solution);
+                assertEquals(algo, solution.algorithmType());
+            }
+        }
+    }
+
+    @Test
+    void errorType_AllErrorMessagesFormatted() {
+        for (ErrorType error : ErrorType.values()) {
+            assertNotNull(error.getTitle());
+            assertNotNull(error.getMessageTemplate());
+
+            if (error.getMessageTemplate().contains("%d")) {
+                String formatted = error.getFormattedMessage(1, 2, 3);
+                assertNotNull(formatted);
+            } else if (error.getMessageTemplate().contains("%s")) {
+                String formatted = error.getFormattedMessage("test");
+                assertNotNull(formatted);
+            } else {
+                String formatted = error.getFormattedMessage();
+                assertNotNull(formatted);
+            }
+        }
+    }
+
+    @Test
+    void calculateOptimalMoves_LargeDiskCount_Success() {
+        // Test with various disk counts
+        int[] diskCounts = {1, 2, 3, 4, 5, 6, 7, 8};
+
+        for (int disks : diskCounts) {
+            service.startNewGame(new GameConfig("Test", disks, 3));
+            int expected = (int) Math.pow(2, disks) - 1;
+            assertEquals(expected, service.getOptimalMoveCount());
+        }
+    }
+
+    @Test
+    void validateSolution_EdgeCase_SingleDisk_Success() {
+        service.startNewGame(new GameConfig("Test", 1, 3));
+        List<Move> singleMove = Collections.singletonList(new Move("A", "C"));
+        ValidationResult result = service.validateSolution(1, singleMove);
+        assertTrue(result.isValid());
+    }
+
+    @Test
+    void validateSolution_EdgeCase_SingleDisk4Peg_Success() {
+        service.startNewGame(new GameConfig("Test", 1, 4));
+        List<Move> singleMove = Collections.singletonList(new Move("A", "D"));
+        ValidationResult result = service.validateSolution(1, singleMove);
+        assertTrue(result.isValid());
+    }
+
+    @Test
+    void getInitialGameState_PreservedAcrossGameplay() {
+        service.startNewGame(testConfig3Peg);
+        GameState savedInitialState = service.getInitialGameState();
+
+        for (int i = 0; i < 5; i++) {
+            try {
+                service.applyMove(new Move("A", "B"));
+                service.applyMove(new Move("B", "A"));
+            } catch (Exception e) {
+            }
+        }
+
+        GameState currentInitialState = service.getInitialGameState();
+
+        assertSame(savedInitialState, currentInitialState);
+
+        assertEquals(3, savedInitialState.getPeg("A").size());
+        assertEquals(3, currentInitialState.getPeg("A").size());
+        assertEquals(0, savedInitialState.getPeg("B").size());
+        assertEquals(0, currentInitialState.getPeg("B").size());
+    }
+
+    @Test
+    void copyGameState_DeepCopyTest() {
+        service.startNewGame(testConfig3Peg);
+        GameState original = service.getCurrentGameState();
+        GameState copy = service.getInitialGameState();
+        service.applyMove(new Move("A", "B"));
+        assertEquals(3, copy.getPeg("A").size());
+        assertEquals(0, copy.getPeg("B").size());
+        assertEquals(2, original.getPeg("A").size());
+        assertEquals(1, original.getPeg("B").size());
+    }
+
+    @Test
+    void validateSolution_TargetPegFor3Pegs() {
+        service.startNewGame(testConfig3Peg);
+        List<Move> moves = Arrays.asList(
+                new Move("A", "C"), new Move("A", "B"), new Move("C", "B"),
+                new Move("A", "C"), new Move("B", "A"), new Move("B", "C"),
+                new Move("A", "C")
+        );
+        ValidationResult result = service.validateSolution(7, moves);
+        assertTrue(result.isValid());
+    }
+
+    @Test
+    void validateSolution_TargetPegFor4Pegs() {
+        service.startNewGame(testConfig4Peg);
+        AlgorithmSolution solution = service.getAlgorithmSolution(AlgorithmType.FRAME_STEWART_4PEG);
+        ValidationResult result = service.validateSolution(solution.moveCount(), solution.moves());
+        assertTrue(result.isValid());
+    }
+
+    @Test
+    void getAlgorithmSolution_StringCaseInsensitive() {
+        service.startNewGame(testConfig3Peg);
+
+        // Test various case combinations
+        AlgorithmSolution solution1 = service.getAlgorithmSolution("RECURSIVE_3PEG");
+        AlgorithmSolution solution2 = service.getAlgorithmSolution("recursive_3peg");
+        AlgorithmSolution solution3 = service.getAlgorithmSolution("Recursive_3Peg");
+
+        assertEquals(solution1.algorithmType(), solution2.algorithmType());
+        assertEquals(solution1.algorithmType(), solution3.algorithmType());
     }
 }

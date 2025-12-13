@@ -2,6 +2,7 @@ package com.example.hanoi.towerofhanoi.service;
 
 import com.example.hanoi.towerofhanoi.algorithm.*;
 import com.example.hanoi.towerofhanoi.engine.*;
+import com.example.hanoi.towerofhanoi.enums.AlgorithmType;
 import com.example.hanoi.towerofhanoi.enums.ErrorType;
 import com.example.hanoi.towerofhanoi.exception.InvalidMoveException;
 import com.example.hanoi.towerofhanoi.model.*;
@@ -53,28 +54,31 @@ public class TowerOfHanoiService {
 
         if (currentConfig == null) {
             result.setValid(false);
-            result.setMessage("No game active. Please start a game first.");
+            result.setMessage(ErrorType.VALIDATION_ERROR.getFormattedMessage(
+                    "No game active. Please start a game first."));
             result.setErrorType(ErrorType.VALIDATION_ERROR);
             return result;
         }
 
         if (userMoves == null) {
             result.setValid(false);
-            result.setMessage("Move list cannot be null");
+            result.setMessage(ErrorType.VALIDATION_ERROR.getFormattedMessage(
+                    "Move list cannot be null"));
             result.setErrorType(ErrorType.VALIDATION_ERROR);
             return result;
         }
 
         if (userMoves.size() != userMoveCount) {
             result.setValid(false);
-            result.setMessage("Sequence has " + userMoves.size() + " moves, but you guessed " + userMoveCount);
+            result.setMessage(ErrorType.MOVE_COUNT_MISMATCH.getFormattedMessage(
+                    userMoves.size(), userMoveCount));
             result.setErrorType(ErrorType.MOVE_COUNT_MISMATCH);
             return result;
         }
 
         if (userMoveCount != optimalMoveCount) {
             result.setValid(false);
-            result.setMessage("Incorrect! The optimal number of moves is " + optimalMoveCount);
+            result.setMessage(ErrorType.WRONG_MOVE_COUNT.getFormattedMessage(optimalMoveCount));
             result.setErrorType(ErrorType.WRONG_MOVE_COUNT);
             return result;
         }
@@ -96,24 +100,24 @@ public class TowerOfHanoiService {
                 currentGameState = testState;
             } else {
                 result.setValid(false);
-                result.setMessage("Moves are valid but don't solve the puzzle.");
+                result.setMessage(ErrorType.INCOMPLETE_SOLUTION.getFormattedMessage());
                 result.setErrorType(ErrorType.INCOMPLETE_SOLUTION);
             }
 
         } catch (InvalidMoveException e) {
             result.setValid(false);
-            result.setMessage("Invalid move: " + e.getMessage());
+            result.setMessage(ErrorType.INVALID_MOVE.getFormattedMessage(e.getMessage()));
             result.setErrorType(ErrorType.INVALID_MOVE);
         } catch (Exception e) {
             result.setValid(false);
-            result.setMessage("Error validating moves: " + e.getMessage());
+            result.setMessage(ErrorType.VALIDATION_ERROR.getFormattedMessage(e.getMessage()));
             result.setErrorType(ErrorType.VALIDATION_ERROR);
         }
 
         return result;
     }
 
-    public AlgorithmSolution getAlgorithmSolution(String algorithmType) {
+    public AlgorithmSolution getAlgorithmSolution(AlgorithmType algorithmType) {
         if (currentConfig == null) {
             throw new IllegalStateException("No game active. Please start a game first.");
         }
@@ -122,42 +126,39 @@ public class TowerOfHanoiService {
             throw new IllegalArgumentException("Algorithm type cannot be null");
         }
 
-        String algorithmUpper = algorithmType.toUpperCase();
-        if ((algorithmUpper.contains("3PEG") && currentConfig.getPegCount() != 3) ||
-                (algorithmUpper.contains("4PEG") && currentConfig.getPegCount() != 4)) {
-            throw new IllegalArgumentException("Algorithm " + algorithmType +
+        if (!algorithmType.isCompatibleWith(currentConfig.getPegCount())) {
+            throw new IllegalArgumentException("Algorithm " + algorithmType.getDisplayName() +
                     " is not compatible with " + currentConfig.getPegCount() + " pegs");
         }
 
         List<Move> solution = null;
-        String algorithmName = "";
 
-        switch (algorithmUpper) {
-            case "RECURSIVE_3PEG":
+        switch (algorithmType) {
+            case RECURSIVE_3PEG:
                 solution = RecursiveHanoi3PegSolver.solve(
                         currentConfig.getDiskCount(), "A", "C", "B");
-                algorithmName = "Recursive 3-Peg Algorithm";
                 break;
-            case "ITERATIVE_3PEG":
+            case ITERATIVE_3PEG:
                 solution = IterativeHanoi3PegSolver.solve(
                         currentConfig.getDiskCount(), "A", "C", "B");
-                algorithmName = "Iterative 3-Peg Algorithm";
                 break;
-            case "DOUBLE_BUFFER_4PEG":
+            case DOUBLE_BUFFER_4PEG:
                 solution = DoubleBufferHanoi4PegSolver.solve(
                         currentConfig.getDiskCount(), "A", "D", "B", "C");
-                algorithmName = "Double Buffer 4-Peg Algorithm";
                 break;
-            case "FRAME_STEWART_4PEG":
+            case FRAME_STEWART_4PEG:
                 solution = FrameStewartHanoi4PegSolver.solve(
                         currentConfig.getDiskCount(), "A", "D", "B", "C");
-                algorithmName = "Frame-Stewart 4-Peg Algorithm";
                 break;
             default:
                 throw new IllegalArgumentException("Unknown algorithm type: " + algorithmType);
         }
 
-        return new AlgorithmSolution(algorithmName, solution);
+        return new AlgorithmSolution(algorithmType, solution);
+    }
+
+    public AlgorithmSolution getAlgorithmSolution(String algorithmType) {
+        return getAlgorithmSolution(AlgorithmType.fromString(algorithmType));
     }
 
     public void applyMove(Move move) {
@@ -195,7 +196,6 @@ public class TowerOfHanoiService {
                 disksToCopy.add(new Disk(disk.getSize()));
             }
 
-            Collections.reverse(disksToCopy);
             for (Disk disk : disksToCopy) {
                 copyPeg.push(disk);
             }
