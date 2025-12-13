@@ -23,10 +23,24 @@ public class DatabaseSetup {
             )
             """;
 
+        String createAlgorithmPerformanceTable = """
+            CREATE TABLE IF NOT EXISTS algorithm_performance (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                algorithm_name VARCHAR(100) NOT NULL,
+                disk_count INT NOT NULL,
+                peg_count INT NOT NULL,
+                move_count INT NOT NULL,
+                execution_time_ms BIGINT NOT NULL,
+                timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """;
+
         try (Connection conn = DatabaseConnection.getInstance().getConnection();
              Statement stmt = conn.createStatement()) {
 
             stmt.execute(createPlayerScoresTable);
+            stmt.execute(createAlgorithmPerformanceTable);
+
             LOGGER.info("player_scores table created/verified");
 
             LOGGER.info("Database initialized successfully");

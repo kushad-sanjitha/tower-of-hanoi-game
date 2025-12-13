@@ -66,24 +66,21 @@ class PlayerScoreServiceTest {
     }
 
     @Test
-    void savePlayerScore_SQLException_ThrowsRuntimeException() throws SQLException {
+    void savePlayerScore_SQLException_DoesNotThrow() throws SQLException {
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
             when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
             when(mockConnection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
             when(mockPreparedStatement.executeUpdate()).thenThrow(new SQLException("Database error"));
 
-            RuntimeException exception = assertThrows(RuntimeException.class,
-                    () -> playerScoreService.savePlayerScore(testScore));
-
-            assertEquals("Failed to save player score", exception.getMessage());
-            assertInstanceOf(SQLException.class, exception.getCause());
+            assertDoesNotThrow(() -> playerScoreService.savePlayerScore(testScore));
         }
     }
 
     @Test
-    void savePlayerScore_NullScore_ThrowsNullPointer() {
-        assertThrows(NullPointerException.class, () -> playerScoreService.savePlayerScore(null));
+    void savePlayerScore_NullScore_DoesNotThrow() {
+        // Should not throw NullPointerException, just log warning
+        assertDoesNotThrow(() -> playerScoreService.savePlayerScore(null));
     }
 
     @Test
@@ -153,18 +150,17 @@ class PlayerScoreServiceTest {
     }
 
     @Test
-    void getTopScores_SQLException_ThrowsRuntimeException() throws SQLException {
+    void getTopScores_SQLException_ReturnsEmptyList() throws SQLException {
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
             when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
             when(mockConnection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
             when(mockPreparedStatement.executeQuery()).thenThrow(new SQLException("Query failed"));
 
-            RuntimeException exception = assertThrows(RuntimeException.class,
-                    () -> playerScoreService.getTopScores(10));
+            List<PlayerScore> scores = playerScoreService.getTopScores(10);
 
-            assertEquals("Failed to fetch top scores", exception.getMessage());
-            assertInstanceOf(SQLException.class, exception.getCause());
+            assertNotNull(scores);
+            assertTrue(scores.isEmpty());
         }
     }
 
@@ -258,40 +254,33 @@ class PlayerScoreServiceTest {
     }
 
     @Test
-    void getPlayerScores_NullPlayerName_ThrowsNullPointer() {
-        assertThrows(NullPointerException.class, () -> playerScoreService.getPlayerScores(null));
+    void getPlayerScores_NullPlayerName_ReturnsEmptyList() {
+        List<PlayerScore> scores = playerScoreService.getPlayerScores(null);
+        assertNotNull(scores);
+        assertTrue(scores.isEmpty());
     }
 
     @Test
-    void getPlayerScores_EmptyPlayerName_ReturnsEmptyList() throws SQLException {
-        try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
-            mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
-            when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
-            when(mockConnection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
-            when(mockPreparedStatement.executeQuery()).thenReturn(mockResultSet);
-            when(mockResultSet.next()).thenReturn(false);
-
-            List<PlayerScore> scores = playerScoreService.getPlayerScores("");
-
-            assertNotNull(scores);
-            assertTrue(scores.isEmpty());
-            verify(mockPreparedStatement).setString(1, "");
-        }
+    void getPlayerScores_EmptyPlayerName_ReturnsEmptyList() {
+        List<PlayerScore> scores = playerScoreService.getPlayerScores("");
+        assertNotNull(scores);
+        assertTrue(scores.isEmpty());
+        // Should not interact with database when player name is empty
+        verifyNoInteractions(mockDatabaseConnection, mockConnection, mockPreparedStatement);
     }
 
     @Test
-    void getPlayerScores_SQLException_ThrowsRuntimeException() throws SQLException {
+    void getPlayerScores_SQLException_ReturnsEmptyList() throws SQLException {
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
             when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
             when(mockConnection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
             when(mockPreparedStatement.executeQuery()).thenThrow(new SQLException("Query failed"));
 
-            RuntimeException exception = assertThrows(RuntimeException.class,
-                    () -> playerScoreService.getPlayerScores("TestPlayer"));
+            List<PlayerScore> scores = playerScoreService.getPlayerScores("TestPlayer");
 
-            assertEquals("Failed to fetch player scores", exception.getMessage());
-            assertInstanceOf(SQLException.class, exception.getCause());
+            assertNotNull(scores);
+            assertTrue(scores.isEmpty());
         }
     }
 
@@ -355,18 +344,14 @@ class PlayerScoreServiceTest {
     }
 
     @Test
-    void clearAllScores_SQLException_ThrowsRuntimeException() throws SQLException {
+    void clearAllScores_SQLException_DoesNotThrow() throws SQLException {
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
             when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
             when(mockConnection.createStatement()).thenReturn(mockStatement);
             when(mockStatement.executeUpdate(anyString())).thenThrow(new SQLException("Delete failed"));
 
-            RuntimeException exception = assertThrows(RuntimeException.class,
-                    () -> playerScoreService.clearAllScores());
-
-            assertEquals("Failed to clear scores", exception.getMessage());
-            assertInstanceOf(SQLException.class, exception.getCause());
+            assertDoesNotThrow(() -> playerScoreService.clearAllScores());
         }
     }
 
@@ -377,11 +362,7 @@ class PlayerScoreServiceTest {
             when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
             when(mockConnection.createStatement()).thenThrow(new SQLException("Connection closed"));
 
-            RuntimeException exception = assertThrows(RuntimeException.class,
-                    () -> playerScoreService.clearAllScores());
-
-            assertEquals("Failed to clear scores", exception.getMessage());
-            assertInstanceOf(SQLException.class, exception.getCause());
+            assertDoesNotThrow(() -> playerScoreService.clearAllScores());
         }
     }
 
@@ -428,7 +409,6 @@ class PlayerScoreServiceTest {
         score.setTimestamp(LocalDateTime.now());
         assertEquals(1, score.getId());
         assertNotNull(score.getTimestamp());
-
     }
 
     @Test
@@ -504,14 +484,11 @@ class PlayerScoreServiceTest {
     }
 
     @Test
-    void databaseConnectionFailure() {
+    void databaseConnectionThrowsException() {
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
             when(mockDatabaseConnection.getConnection()).thenThrow(new RuntimeException("Connection failed"));
-
-            RuntimeException exception = assertThrows(RuntimeException.class,
-                    () -> playerScoreService.savePlayerScore(testScore));
-            assertEquals("Connection failed", exception.getMessage());
+            assertDoesNotThrow(() -> playerScoreService.savePlayerScore(testScore));
         }
     }
 
@@ -519,5 +496,42 @@ class PlayerScoreServiceTest {
     void serviceInitializationTest() {
         PlayerScoreService newService = new PlayerScoreService();
         assertNotNull(newService);
+    }
+
+    @Test
+    void getPlayerScores_BlankPlayerName() {
+        List<PlayerScore> scores = playerScoreService.getPlayerScores("   ");
+        assertNotNull(scores);
+        assertTrue(scores.isEmpty());
+        verifyNoInteractions(mockDatabaseConnection, mockConnection, mockPreparedStatement);
+    }
+
+    @Test
+    void getTopScores_ConnectionThrowsException() {
+        try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
+            mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
+            when(mockDatabaseConnection.getConnection()).thenThrow(new RuntimeException("Connection failed"));
+            List<PlayerScore> scores = playerScoreService.getTopScores(10);
+            assertNotNull(scores);
+            assertTrue(scores.isEmpty());
+        }
+    }
+
+    @Test
+    void savePlayerScore_ConnectionThrowsException() {
+        try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
+            mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
+            when(mockDatabaseConnection.getConnection()).thenThrow(new RuntimeException("Connection failed"));
+            assertDoesNotThrow(() -> playerScoreService.savePlayerScore(testScore));
+        }
+    }
+
+    @Test
+    void clearAllScores_ConnectionThrowsException() {
+        try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
+            mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
+            when(mockDatabaseConnection.getConnection()).thenThrow(new RuntimeException("Connection failed"));
+            assertDoesNotThrow(() -> playerScoreService.clearAllScores());
+        }
     }
 }
