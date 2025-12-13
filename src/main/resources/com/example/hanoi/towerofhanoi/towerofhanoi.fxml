@@ -1,16 +1,142 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
 
-<?import javafx.scene.control.Button?>
-<VBox alignment="CENTER" spacing="20.0" xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.example.hanoi.towerofhanoi.TowerOfHanoiController">
+<VBox alignment="TOP_CENTER" spacing="10" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.example.hanoi.towerofhanoi.ui.TowerOfHanoiController"
+      style="-fx-background-color: white;">
+
     <padding>
-        <Insets bottom="20.0" left="20.0" right="20.0" top="20.0"/>
+        <Insets top="20" right="20" bottom="20" left="20"/>
     </padding>
 
-    <Label fx:id="welcomeText"/>
-    <Button text="Hello!" onAction="#onHelloButtonClick"/>
+    <!-- Title -->
+    <Label text="TOWER OF HANOI" style="-fx-font-size: 24px; -fx-font-weight: bold;">
+        <padding>
+            <Insets bottom="10"/>
+        </padding>
+    </Label>
+
+    <!-- Game Setup Section -->
+    <HBox spacing="20" alignment="CENTER_LEFT">
+        <VBox spacing="5">
+            <Label text="Game Setup" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Player Name:"/>
+                <TextField fx:id="playerNameField" prefWidth="150" promptText="Enter your name"/>
+            </HBox>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Number of Disks:"/>
+                <Label fx:id="diskCountLabel" text="5" style="-fx-font-weight: bold; -fx-text-fill: #2196F3;"/>
+                <Button text="Randomize (5-10)" onAction="#randomizeDisks"/>
+            </HBox>
+
+            <HBox spacing="10" alignment="CENTER_LEFT">
+                <Label text="Number of Pegs:"/>
+                <fx:define>
+                    <ToggleGroup fx:id="pegToggleGroup"/>
+                </fx:define>
+                <RadioButton text="3 Pegs" toggleGroup="$pegToggleGroup" userData="3" selected="true"/>
+                <RadioButton text="4 Pegs" toggleGroup="$pegToggleGroup" userData="4"/>
+            </HBox>
+
+            <Button text="Start New Game" onAction="#startNewGame"
+                    style="-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;">
+                <padding>
+                    <Insets top="8" bottom="8" left="20" right="20"/>
+                </padding>
+            </Button>
+        </VBox>
+
+        <Separator orientation="VERTICAL" prefHeight="100"/>
+
+        <!-- Game Rules -->
+        <VBox spacing="5" prefWidth="300">
+            <Label text="Game Rules" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+            <TextArea editable="false" wrapText="true" prefRowCount="6" style="-fx-background-color: #f9f9f9;">
+                1. Move all disks from Source (A) to Destination (D)
+                2. Only move one disk at a time
+                3. Larger disk cannot be placed on smaller disk
+                4. Use auxiliary peg/s (B, C) to help move disks
+                5. Enter your guess for number of moves
+                6. Enter your move sequence
+            </TextArea>
+        </VBox>
+    </HBox>
+
+    <Separator/>
+
+    <!-- Tower Visualization -->
+    <VBox spacing="10" alignment="CENTER">
+        <Label text="Current Tower State" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+
+        <HBox fx:id="towerContainer" spacing="50" alignment="CENTER">
+            <!-- Pegs will be added dynamically -->
+        </HBox>
+
+        <Label fx:id="towerStateLabel" text="All disks are on Peg A"
+               style="-fx-text-fill: #666; -fx-font-style: italic;"/>
+    </VBox>
+
+    <Separator/>
+
+    <!-- Move Input Section -->
+    <VBox spacing="10" alignment="CENTER">
+        <Label text="Enter Your Solution" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+
+        <HBox spacing="10" alignment="CENTER">
+            <Label text="Number of moves needed:"/>
+            <TextField fx:id="moveCountField" prefWidth="100" promptText="Your guess"/>
+        </HBox>
+
+        <HBox spacing="10" alignment="CENTER">
+            <Label text="Move sequence (Format: A->B, B->C):"/>
+            <TextField fx:id="movesInputField" prefWidth="400" promptText="Enter your move sequence"/>
+            <Button text="Submit Solution" onAction="#submitMoves"
+                    style="-fx-background-color: #2196F3; -fx-text-fill: white; -fx-font-weight: bold;"/>
+        </HBox>
+    </VBox>
+
+    <Separator/>
+
+    <!-- Algorithm Solutions -->
+    <VBox spacing="10" alignment="CENTER">
+        <Label text="Solve Using Algorithms" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+
+        <Label text="Click any button to automatically solve using that algorithm:"
+               style="-fx-text-fill: #666;"/>
+
+        <HBox spacing="20" alignment="CENTER">
+            <VBox spacing="5">
+                <Label text="3 Peg Algorithms" style="-fx-font-weight: bold;"/>
+                <HBox spacing="5">
+                    <Button text="Recursive Algorithm" onAction="#solveWithRecursiveAlgorithm"/>
+                    <Button text="Iterative Algorithm" onAction="#solveWithIterativeAlgorithm"/>
+                </HBox>
+            </VBox>
+
+            <VBox spacing="5">
+                <Label text="4 Peg Algorithms" style="-fx-font-weight: bold;"/>
+                <HBox spacing="5">
+                    <Button text="Double Buffer Algorithm" onAction="#solveWithDoubleBufferAlgorithm"/>
+                    <Button text="Frame-Stewart Algorithm" onAction="#solveWithFrameStewartAlgorithm"/>
+                </HBox>
+            </VBox>
+        </HBox>
+
+        <TextArea fx:id="solutionTextArea" prefRowCount="5" prefWidth="600"
+                  editable="false" wrapText="true" style="-fx-font-family: monospace;"
+                  promptText="Algorithm solutions will appear here..."/>
+    </VBox>
+
+    <!-- Status and Results -->
+    <VBox spacing="5" alignment="CENTER">
+        <Label fx:id="statusLabel" text="Click 'Start New Game' to begin" style="-fx-text-fill: #666;"/>
+        <Label fx:id="resultLabel" text="" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
+    </VBox>
+
 </VBox>
