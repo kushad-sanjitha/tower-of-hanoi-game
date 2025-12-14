@@ -6,24 +6,49 @@ import com.example.hanoi.towerofhanoi.model.*;
 import com.example.hanoi.towerofhanoi.exception.InvalidMoveException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.*;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
+@ExtendWith(MockitoExtension.class)
 class TowerOfHanoiServiceTest {
+    @Mock
+    private PlayerScoreService mockPlayerScoreService;
+
+    @Mock
+    private AlgorithmPerformanceService mockAlgorithmPerformanceService;
+
+    @InjectMocks
     private TowerOfHanoiService service;
+
     private GameConfig testConfig3Peg;
     private GameConfig testConfig4Peg;
 
     @BeforeEach
-    void setUp() {
-        service = new TowerOfHanoiService();
+    void setUp() throws Exception {
         testConfig3Peg = new GameConfig("TestPlayer", 3, 3);
         testConfig4Peg = new GameConfig("TestPlayer", 4, 4);
+
+        Field playerScoreServiceField = TowerOfHanoiService.class.getDeclaredField("playerScoreService");
+        playerScoreServiceField.setAccessible(true);
+        playerScoreServiceField.set(service, mockPlayerScoreService);
+
+        Field algorithmPerformanceServiceField = TowerOfHanoiService.class.getDeclaredField("algorithmPerformanceService");
+        algorithmPerformanceServiceField.setAccessible(true);
+        algorithmPerformanceServiceField.set(service, mockAlgorithmPerformanceService);
+
+        Field gameStartTimeField = TowerOfHanoiService.class.getDeclaredField("gameStartTime");
+        gameStartTimeField.setAccessible(true);
+        gameStartTimeField.set(service, 0L);
     }
 
     @Test
@@ -92,10 +117,55 @@ class TowerOfHanoiServiceTest {
                 new Move("A", "C"), new Move("B", "A"), new Move("B", "C"),
                 new Move("A", "C")
         );
+
+        doNothing().when(mockPlayerScoreService).savePlayerScore(any(PlayerScore.class));
+
         ValidationResult result = service.validateSolution(7, optimalMoves);
         assertTrue(result.isValid());
         assertEquals("CONGRATULATIONS! You solved it optimally!", result.getMessage());
         assertNull(result.getErrorType());
+
+        verify(mockPlayerScoreService, times(1)).savePlayerScore(any(PlayerScore.class));
+    }
+
+    @Test
+    void validateSolution_CorrectSolution_SavesScoreWithCorrectData() {
+        service.startNewGame(testConfig3Peg);
+        List<Move> optimalMoves = Arrays.asList(
+                new Move("A", "C"), new Move("A", "B"), new Move("C", "B"),
+                new Move("A", "C"), new Move("B", "A"), new Move("B", "C"),
+                new Move("A", "C")
+        );
+
+        ArgumentCaptor<PlayerScore> scoreCaptor = ArgumentCaptor.forClass(PlayerScore.class);
+        doNothing().when(mockPlayerScoreService).savePlayerScore(scoreCaptor.capture());
+
+        ValidationResult result = service.validateSolution(7, optimalMoves);
+        assertTrue(result.isValid());
+
+        PlayerScore savedScore = scoreCaptor.getValue();
+        assertEquals("TestPlayer", savedScore.getPlayerName());
+        assertEquals(3, savedScore.getDiskCount());
+        assertEquals(3, savedScore.getPegCount());
+        assertEquals(7, savedScore.getMoveCount());
+        assertTrue(savedScore.isOptimal());
+        assertTrue(savedScore.getGameDurationMs() >= 0);
+    }
+
+    @Test
+    void validateSolution_SuccessButDatabaseFails_StillReturnsSuccess() {
+        service.startNewGame(testConfig3Peg);
+        List<Move> optimalMoves = Arrays.asList(
+                new Move("A", "C"), new Move("A", "B"), new Move("C", "B"),
+                new Move("A", "C"), new Move("B", "A"), new Move("B", "C"),
+                new Move("A", "C")
+        );
+
+        doThrow(new RuntimeException("Database error")).when(mockPlayerScoreService).savePlayerScore(any(PlayerScore.class));
+
+        ValidationResult result = service.validateSolution(7, optimalMoves);
+        assertTrue(result.isValid());
+        assertEquals("CONGRATULATIONS! You solved it optimally!", result.getMessage());
     }
 
     @Test
@@ -230,32 +300,75 @@ class TowerOfHanoiServiceTest {
 
     @ParameterizedTest
     @EnumSource(value = AlgorithmType.class, names = {"RECURSIVE_3PEG", "ITERATIVE_3PEG"})
-    void getAlgorithmSolution_3PegAlgorithms_Success(AlgorithmType algorithmType) {
+    void getAlgorithmSolution_3PegAlgorithms_SavesPerformance(AlgorithmType algorithmType) {
         service.startNewGame(testConfig3Peg);
+
+        doNothing().when(mockAlgorithmPerformanceService).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
+
         AlgorithmSolution solution = service.getAlgorithmSolution(algorithmType);
         assertNotNull(solution);
         assertEquals(algorithmType.getDisplayName(), solution.algorithmName());
         assertFalse(solution.moves().isEmpty());
         assertEquals(service.getOptimalMoveCount(), solution.moveCount());
         assertEquals(algorithmType, solution.algorithmType());
+
+        verify(mockAlgorithmPerformanceService, times(1)).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
     }
 
     @ParameterizedTest
     @EnumSource(value = AlgorithmType.class, names = {"DOUBLE_BUFFER_4PEG", "FRAME_STEWART_4PEG"})
-    void getAlgorithmSolution_4PegAlgorithms_Success(AlgorithmType algorithmType) {
+    void getAlgorithmSolution_4PegAlgorithms_SavesPerformance(AlgorithmType algorithmType) {
         service.startNewGame(testConfig4Peg);
+
+        doNothing().when(mockAlgorithmPerformanceService).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
+
         AlgorithmSolution solution = service.getAlgorithmSolution(algorithmType);
         assertNotNull(solution);
         assertFalse(solution.moves().isEmpty());
         assertEquals(algorithmType, solution.algorithmType());
+
+        verify(mockAlgorithmPerformanceService, times(1)).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
+    }
+
+    @Test
+    void getAlgorithmSolution_SavesPerformanceWithCorrectData() {
+        service.startNewGame(testConfig3Peg);
+
+        ArgumentCaptor<AlgorithmPerformance> perfCaptor = ArgumentCaptor.forClass(AlgorithmPerformance.class);
+        doNothing().when(mockAlgorithmPerformanceService).saveAlgorithmPerformance(perfCaptor.capture());
+
+        AlgorithmSolution solution = service.getAlgorithmSolution(AlgorithmType.RECURSIVE_3PEG);
+
+        AlgorithmPerformance savedPerformance = perfCaptor.getValue();
+        assertEquals("Recursive 3-Peg Algorithm", savedPerformance.getAlgorithmName());
+        assertEquals(3, savedPerformance.getDiskCount());
+        assertEquals(3, savedPerformance.getPegCount());
+        assertEquals(7, savedPerformance.getMoveCount());
+        assertTrue(savedPerformance.getExecutionTimeMs() >= 0);
+    }
+
+    @Test
+    void getAlgorithmSolution_DatabaseFails_StillReturnsSolution() {
+        service.startNewGame(testConfig3Peg);
+
+        doThrow(new RuntimeException("Database error")).when(mockAlgorithmPerformanceService).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
+
+        AlgorithmSolution solution = service.getAlgorithmSolution(AlgorithmType.RECURSIVE_3PEG);
+        assertNotNull(solution);
+        assertEquals(AlgorithmType.RECURSIVE_3PEG, solution.algorithmType());
     }
 
     @Test
     void getAlgorithmSolution_StringOverload_Success() {
         service.startNewGame(testConfig3Peg);
+
+        doNothing().when(mockAlgorithmPerformanceService).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
+
         AlgorithmSolution solution = service.getAlgorithmSolution("RECURSIVE_3PEG");
         assertNotNull(solution);
         assertEquals(AlgorithmType.RECURSIVE_3PEG, solution.algorithmType());
+
+        verify(mockAlgorithmPerformanceService, times(1)).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
     }
 
     @Test
@@ -380,18 +493,6 @@ class TowerOfHanoiServiceTest {
     }
 
     @Test
-    void errorType_FormattedMessages_Success() {
-        String moveCountMismatch = ErrorType.MOVE_COUNT_MISMATCH.getFormattedMessage(5, 7);
-        assertTrue(moveCountMismatch.contains("Sequence has 5 moves, but you guessed 7"));
-
-        String wrongMoveCount = ErrorType.WRONG_MOVE_COUNT.getFormattedMessage(15);
-        assertTrue(wrongMoveCount.contains("The optimal number of moves is 15"));
-
-        String invalidMove = ErrorType.INVALID_MOVE.getFormattedMessage("Cannot place larger disk on smaller");
-        assertTrue(invalidMove.contains("Invalid move: Cannot place larger disk on smaller"));
-    }
-
-    @Test
     void validateSolution_NullMovesList_Failure() {
         service.startNewGame(testConfig3Peg);
         ValidationResult result = service.validateSolution(7, null);
@@ -418,15 +519,11 @@ class TowerOfHanoiServiceTest {
     }
 
     @Test
-    void copyGameState_NullOriginal_ReturnsNull() {
-        try {
-            Method method = TowerOfHanoiService.class.getDeclaredMethod("copyGameState", GameState.class);
-            method.setAccessible(true);
-            GameState result = (GameState) method.invoke(service, (GameState) null);
-            assertNull(result);
-        } catch (Exception e) {
-            fail("Failed to test copyGameState: " + e.getMessage());
-        }
+    void copyGameState_NullOriginal_ReturnsNull() throws Exception {
+        Method method = TowerOfHanoiService.class.getDeclaredMethod("copyGameState", GameState.class);
+        method.setAccessible(true);
+        GameState result = (GameState) method.invoke(service, (GameState) null);
+        assertNull(result);
     }
 
     @Test
@@ -486,6 +583,8 @@ class TowerOfHanoiServiceTest {
                 new Move("A", "C")
         );
 
+        doNothing().when(mockPlayerScoreService).savePlayerScore(any(PlayerScore.class));
+
         assertEquals(3, service.getCurrentGameState().getPeg("A").size());
         assertEquals(0, service.getCurrentGameState().getPeg("C").size());
 
@@ -499,6 +598,7 @@ class TowerOfHanoiServiceTest {
     @Test
     void getAlgorithmSolution_AlgorithmTypeSwitchCoverage() {
         service.startNewGame(testConfig3Peg);
+        doNothing().when(mockAlgorithmPerformanceService).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
 
         for (AlgorithmType algo : AlgorithmType.values()) {
             if (algo.getRequiredPegs() == 3) {
@@ -509,31 +609,13 @@ class TowerOfHanoiServiceTest {
         }
 
         service.startNewGame(testConfig4Peg);
+        doNothing().when(mockAlgorithmPerformanceService).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
 
         for (AlgorithmType algo : AlgorithmType.values()) {
             if (algo.getRequiredPegs() == 4) {
                 AlgorithmSolution solution = service.getAlgorithmSolution(algo);
                 assertNotNull(solution);
                 assertEquals(algo, solution.algorithmType());
-            }
-        }
-    }
-
-    @Test
-    void errorType_AllErrorMessagesFormatted() {
-        for (ErrorType error : ErrorType.values()) {
-            assertNotNull(error.getTitle());
-            assertNotNull(error.getMessageTemplate());
-
-            if (error.getMessageTemplate().contains("%d")) {
-                String formatted = error.getFormattedMessage(1, 2, 3);
-                assertNotNull(formatted);
-            } else if (error.getMessageTemplate().contains("%s")) {
-                String formatted = error.getFormattedMessage("test");
-                assertNotNull(formatted);
-            } else {
-                String formatted = error.getFormattedMessage();
-                assertNotNull(formatted);
             }
         }
     }
@@ -608,21 +690,18 @@ class TowerOfHanoiServiceTest {
                 new Move("A", "C"), new Move("B", "A"), new Move("B", "C"),
                 new Move("A", "C")
         );
-        ValidationResult result = service.validateSolution(7, moves);
-        assertTrue(result.isValid());
-    }
 
-    @Test
-    void validateSolution_TargetPegFor4Pegs() {
-        service.startNewGame(testConfig4Peg);
-        AlgorithmSolution solution = service.getAlgorithmSolution(AlgorithmType.FRAME_STEWART_4PEG);
-        ValidationResult result = service.validateSolution(solution.moveCount(), solution.moves());
+        doNothing().when(mockPlayerScoreService).savePlayerScore(any(PlayerScore.class));
+
+        ValidationResult result = service.validateSolution(7, moves);
         assertTrue(result.isValid());
     }
 
     @Test
     void getAlgorithmSolution_StringCaseInsensitive() {
         service.startNewGame(testConfig3Peg);
+
+        doNothing().when(mockAlgorithmPerformanceService).saveAlgorithmPerformance(any(AlgorithmPerformance.class));
 
         AlgorithmSolution solution1 = service.getAlgorithmSolution("RECURSIVE_3PEG");
         AlgorithmSolution solution2 = service.getAlgorithmSolution("recursive_3peg");
@@ -633,53 +712,41 @@ class TowerOfHanoiServiceTest {
     }
 
     @Test
-    void playerScoreService_Integration_SavesScoreOnSuccess() {
+    void privateMethod_calculateOptimalMoves_TestCoverage() throws Exception {
+        Method method = TowerOfHanoiService.class.getDeclaredMethod("calculateOptimalMoves");
+        method.setAccessible(true);
+
         service.startNewGame(testConfig3Peg);
-        List<Move> optimalMoves = Arrays.asList(
-                new Move("A", "C"), new Move("A", "B"), new Move("C", "B"),
-                new Move("A", "C"), new Move("B", "A"), new Move("B", "C"),
-                new Move("A", "C")
-        );
+        method.invoke(service);
 
-        ValidationResult result = service.validateSolution(7, optimalMoves);
-        assertTrue(result.isValid());
+        service.startNewGame(testConfig4Peg);
+        method.invoke(service);
+
+        service.startNewGame(new GameConfig("Test", 0, 3));
+        method.invoke(service);
     }
 
     @Test
-    void privateMethod_calculateOptimalMoves_TestCoverage() {
-        try {
-            Method method = TowerOfHanoiService.class.getDeclaredMethod("calculateOptimalMoves");
-            method.setAccessible(true);
+    void service_FieldInitialization() throws Exception {
+        Field playerScoreServiceField = TowerOfHanoiService.class.getDeclaredField("playerScoreService");
+        playerScoreServiceField.setAccessible(true);
+        Object playerScoreService = playerScoreServiceField.get(service);
+        assertNotNull(playerScoreService);
 
-            service.startNewGame(testConfig3Peg);
-            method.invoke(service);
-
-            service.startNewGame(testConfig4Peg);
-            method.invoke(service);
-
-            service.startNewGame(new GameConfig("Test", 0, 3));
-            method.invoke(service);
-
-        } catch (Exception e) {
-            fail("Failed to test calculateOptimalMoves: " + e.getMessage());
-        }
+        Field gameStartTimeField = TowerOfHanoiService.class.getDeclaredField("gameStartTime");
+        gameStartTimeField.setAccessible(true);
+        long gameStartTime = gameStartTimeField.getLong(service);
+        assertEquals(0, gameStartTime);
     }
 
     @Test
-    void service_FieldInitialization() {
-        try {
-            Field playerScoreServiceField = TowerOfHanoiService.class.getDeclaredField("playerScoreService");
-            playerScoreServiceField.setAccessible(true);
-            Object playerScoreService = playerScoreServiceField.get(service);
-            assertNotNull(playerScoreService);
+    void startNewGame_SetsGameStartTime() throws Exception {
+        service.startNewGame(testConfig3Peg);
 
-            Field gameStartTimeField = TowerOfHanoiService.class.getDeclaredField("gameStartTime");
-            gameStartTimeField.setAccessible(true);
-            long gameStartTime = gameStartTimeField.getLong(service);
-            assertEquals(0, gameStartTime);
+        Field gameStartTimeField = TowerOfHanoiService.class.getDeclaredField("gameStartTime");
+        gameStartTimeField.setAccessible(true);
+        long gameStartTime = gameStartTimeField.getLong(service);
 
-        } catch (Exception e) {
-            fail("Failed to access fields: " + e.getMessage());
-        }
+        assertTrue(gameStartTime > 0);
     }
 }

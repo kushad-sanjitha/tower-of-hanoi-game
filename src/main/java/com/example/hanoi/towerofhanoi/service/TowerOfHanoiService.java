@@ -9,8 +9,11 @@ import com.example.hanoi.towerofhanoi.exception.InvalidMoveException;
 import com.example.hanoi.towerofhanoi.model.*;
 import com.example.hanoi.towerofhanoi.rules.MoveValidator;
 import java.util.*;
+import java.util.logging.Logger;
 
 public class TowerOfHanoiService {
+    private static final Logger LOGGER = Logger.getLogger(TowerOfHanoiService.class.getName());
+
     private GameState currentGameState;
     private GameState initialGameState;
     private GameConfig currentConfig;
@@ -22,9 +25,11 @@ public class TowerOfHanoiService {
 
     private PlayerScoreService playerScoreService;
     private long gameStartTime;
+    private AlgorithmPerformanceService algorithmPerformanceService;
 
     public TowerOfHanoiService() {
         this.playerScoreService = new PlayerScoreService();
+        this.algorithmPerformanceService = new AlgorithmPerformanceService();
         DatabaseSetup.initializeDatabase();
     }
 
@@ -110,18 +115,23 @@ public class TowerOfHanoiService {
                 result.setMessage("CONGRATULATIONS! You solved it optimally!");
                 currentGameState = testState;
 
-                long gameDuration = System.currentTimeMillis() - gameStartTime;
-                boolean isOptimal = (userMoveCount == optimalMoveCount);
+                try {
+                    long gameDuration = System.currentTimeMillis() - gameStartTime;
+                    boolean isOptimal = (userMoveCount == optimalMoveCount);
 
-                PlayerScore score = new PlayerScore(
-                        currentConfig.getPlayerName(),
-                        currentConfig.getDiskCount(),
-                        currentConfig.getPegCount(),
-                        userMoveCount,
-                        isOptimal,
-                        gameDuration
-                );
-                playerScoreService.savePlayerScore(score);
+                    PlayerScore score = new PlayerScore(
+                            currentConfig.getPlayerName(),
+                            currentConfig.getDiskCount(),
+                            currentConfig.getPegCount(),
+                            userMoveCount,
+                            isOptimal,
+                            gameDuration
+                    );
+                    playerScoreService.savePlayerScore(score);
+                    LOGGER.info("Player score saved for: " + currentConfig.getPlayerName());
+                } catch (Exception e) {
+                    LOGGER.warning("Failed to save player score (game still valid): " + e.getMessage());
+                }
 
             } else {
                 result.setValid(false);
@@ -157,6 +167,7 @@ public class TowerOfHanoiService {
         }
 
         List<Move> solution = null;
+        long startTime = System.currentTimeMillis();
 
         switch (algorithmType) {
             case RECURSIVE_3PEG:
@@ -177,6 +188,22 @@ public class TowerOfHanoiService {
                 break;
             default:
                 throw new IllegalArgumentException("Unknown algorithm type: " + algorithmType);
+        }
+
+        long executionTime = System.currentTimeMillis() - startTime;
+
+        try {
+            AlgorithmPerformance performance = new AlgorithmPerformance(
+                    algorithmType.getDisplayName(),
+                    currentConfig.getDiskCount(),
+                    currentConfig.getPegCount(),
+                    solution.size(),
+                    executionTime
+            );
+            algorithmPerformanceService.saveAlgorithmPerformance(performance);
+            LOGGER.info("Algorithm performance saved for: " + algorithmType.getDisplayName());
+        } catch (Exception e) {
+            LOGGER.warning("Failed to save algorithm performance (solution still returned): " + e.getMessage());
         }
 
         return new AlgorithmSolution(algorithmType, solution);
