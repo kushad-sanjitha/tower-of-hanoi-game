@@ -167,7 +167,8 @@ public class TowerOfHanoiService {
         }
 
         List<Move> solution = null;
-        long startTime = System.currentTimeMillis();
+
+        long startTimeNano = System.nanoTime();
 
         switch (algorithmType) {
             case RECURSIVE_3PEG:
@@ -190,7 +191,10 @@ public class TowerOfHanoiService {
                 throw new IllegalArgumentException("Unknown algorithm type: " + algorithmType);
         }
 
-        long executionTime = System.currentTimeMillis() - startTime;
+        long endTimeNano = System.nanoTime();
+        long executionTimeNano = endTimeNano - startTimeNano;
+
+        double executionTimeMs = executionTimeNano / 1_000_000.0;
 
         try {
             AlgorithmPerformance performance = new AlgorithmPerformance(
@@ -198,10 +202,11 @@ public class TowerOfHanoiService {
                     currentConfig.getDiskCount(),
                     currentConfig.getPegCount(),
                     solution.size(),
-                    executionTime
+                    executionTimeMs
             );
             algorithmPerformanceService.saveAlgorithmPerformance(performance);
-            LOGGER.info("Algorithm performance saved for: " + algorithmType.getDisplayName());
+            LOGGER.info(String.format("Algorithm performance saved: %s - %.3f ms",
+                    algorithmType.getDisplayName(), executionTimeMs));
         } catch (Exception e) {
             LOGGER.warning("Failed to save algorithm performance (solution still returned): " + e.getMessage());
         }

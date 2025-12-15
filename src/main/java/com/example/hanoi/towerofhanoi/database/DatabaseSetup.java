@@ -30,7 +30,7 @@ public class DatabaseSetup {
                 disk_count INT NOT NULL,
                 peg_count INT NOT NULL,
                 move_count INT NOT NULL,
-                execution_time_ms BIGINT NOT NULL,
+                execution_time_ms DOUBLE NOT NULL,
                 timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
             """;
