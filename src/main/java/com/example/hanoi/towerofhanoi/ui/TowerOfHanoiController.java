@@ -7,8 +7,8 @@ import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
-
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -27,6 +27,18 @@ public class TowerOfHanoiController {
     @FXML private Label statusLabel;
     @FXML private Label resultLabel;
     @FXML private Label towerStateLabel;
+
+    // Progress visualization components
+    @FXML private ProgressBar gameProgressBar;
+    @FXML private Label progressPercentage;
+    @FXML private Label completedMovesLabel;
+    @FXML private Label totalMovesLabel;
+    @FXML private Label timeElapsedLabel;
+    @FXML private Label pegAStatus;
+    @FXML private Label pegBStatus;
+    @FXML private Label pegCStatus;
+    @FXML private Label pegDStatus;
+    @FXML private VBox pegDContainer;
 
     private LocalDateTime gameStartTime;
     private Timer gameTimer;
@@ -47,6 +59,10 @@ public class TowerOfHanoiController {
         statusLabel.setText(GameStatus.CLICK_TO_BEGIN.getMessage());
         resultLabel.setText("");
         towerStateLabel.setText(GameStatus.NO_GAME_ACTIVE.getMessage());
+
+        // Initialize progress
+        updateProgress(0, 0);
+        updatePegStatus(0, 0, 0, 0);
     }
 
     @FXML
@@ -86,6 +102,12 @@ public class TowerOfHanoiController {
         towerStateLabel.setText(GameStatus.ALL_DISKS_ON_PEG_A.getFormattedMessage(diskCount));
         resultLabel.setText("");
 
+        updatePegStatus(diskCount, 0, 0, 0);
+
+        // Show/hide peg D
+        pegDContainer.setVisible(pegCount == 4);
+        pegDContainer.setManaged(pegCount == 4);
+
         startGameTimer();
         isGameActive = true;
     }
@@ -119,29 +141,40 @@ public class TowerOfHanoiController {
                     resultLabel.setText(GameStatus.OPTIMAL_SOLUTION_LABEL.getFormattedMessage(moves.size()));
                     resultLabel.setStyle("-fx-text-fill: #2BB673;");
 
-                    Alert successAlert = new Alert(Alert.AlertType.INFORMATION);
-                    successAlert.setTitle(GameStatus.OPTIMAL_SOLUTION_TITLE.getMessage());
-                    successAlert.setHeaderText(GameStatus.OPTIMAL_SOLUTION_HEADER.getMessage());
-                    successAlert.setContentText(GameStatus.OPTIMAL_SOLUTION_CONTENT.getFormattedMessage(moves.size()));
-                    successAlert.showAndWait();
+                    // Show animated trophy popup
+                    Platform.runLater(() -> {
+                        AnimationUtils.showSuccessAnimation(
+                                GameStatus.OPTIMAL_SOLUTION_TITLE.getMessage(),
+                                GameStatus.OPTIMAL_SOLUTION_HEADER.getMessage(),
+                                GameStatus.OPTIMAL_SOLUTION_CONTENT.getFormattedMessage(moves.size()),
+                                moves.size()
+                        );
+                    });
+
                 } else {
                     int optimalMoveCount = gameService.getOptimalMoveCount();
                     resultLabel.setText(GameStatus.NON_OPTIMAL_SOLUTION_LABEL.getFormattedMessage(
                             moves.size(), optimalMoveCount));
                     resultLabel.setStyle("-fx-text-fill: #FF5252;");
 
-                    Alert failAlert = new Alert(Alert.AlertType.WARNING);
-                    failAlert.setTitle(GameStatus.NON_OPTIMAL_SOLUTION_TITLE.getMessage());
-                    failAlert.setHeaderText(GameStatus.NON_OPTIMAL_SOLUTION_HEADER.getMessage());
-                    failAlert.setContentText(GameStatus.NON_OPTIMAL_SOLUTION_CONTENT.getFormattedMessage(
-                            userMoveCount, optimalMoveCount));
-                    failAlert.showAndWait();
+                    // Show animated snake popup
+                    Platform.runLater(() -> {
+                        AnimationUtils.showFailureAnimation(
+                                GameStatus.NON_OPTIMAL_SOLUTION_TITLE.getMessage(),
+                                GameStatus.NON_OPTIMAL_SOLUTION_HEADER.getMessage(),
+                                GameStatus.NON_OPTIMAL_SOLUTION_CONTENT.getFormattedMessage(
+                                        userMoveCount, optimalMoveCount),
+                                userMoveCount,
+                                optimalMoveCount
+                        );
+                    });
                 }
 
                 updateTowerVisualization(gameService.getCurrentGameState());
                 moveCountField.setDisable(true);
                 movesInputField.setDisable(true);
                 stopGameTimer();
+                updateProgress(moves.size(), moves.size());
 
             } else {
                 Alert alert = new Alert(Alert.AlertType.ERROR);
@@ -161,6 +194,10 @@ public class TowerOfHanoiController {
         }
     }
 
+    // Rest of the controller methods remain exactly the same...
+    // Only the submitMoves method was modified
+
+    // Keep all other methods exactly as they were:
     @FXML
     private void solveWithRecursiveAlgorithm() {
         handleAlgorithmSolution("RECURSIVE_3PEG");
@@ -239,6 +276,8 @@ public class TowerOfHanoiController {
                         updateTowerVisualization(gameService.getCurrentGameState());
                         solutionTextArea.appendText(moveNumber + ". " + move + "\n");
                         towerStateLabel.setText("Move " + moveNumber + ": " + move);
+                        updateProgress(moveNumber, solution.moveCount());
+                        updatePegStatusFromGameState();
                     });
 
                     int delay = solution.moveCount() > 100 ? 50 :
@@ -319,6 +358,7 @@ public class TowerOfHanoiController {
                 Duration duration = Duration.between(gameStartTime, LocalDateTime.now());
                 long seconds = duration.getSeconds();
                 String timeString = String.format("%02d:%02d", seconds / 60, seconds % 60);
+                Platform.runLater(() -> timeElapsedLabel.setText(timeString));
             }
         }, 0, 1000);
     }
@@ -343,6 +383,49 @@ public class TowerOfHanoiController {
                 }
             }
         });
+    }
+
+    private void updateProgress(int completedMoves, int totalMoves) {
+        Platform.runLater(() -> {
+            double progress = totalMoves > 0 ? (double) completedMoves / totalMoves : 0.0;
+            gameProgressBar.setProgress(progress);
+            progressPercentage.setText(String.format("%.0f%%", progress * 100));
+            completedMovesLabel.setText(String.valueOf(completedMoves));
+            totalMovesLabel.setText(String.valueOf(totalMoves));
+        });
+    }
+
+    private void updatePegStatus(int pegA, int pegB, int pegC, int pegD) {
+        Platform.runLater(() -> {
+            pegAStatus.setText(getPegVisualization(pegA));
+            pegBStatus.setText(getPegVisualization(pegB));
+            pegCStatus.setText(getPegVisualization(pegC));
+            pegDStatus.setText(getPegVisualization(pegD));
+        });
+    }
+
+    private void updatePegStatusFromGameState() {
+        if (!gameService.isGameActive()) return;
+
+        GameState state = gameService.getCurrentGameState();
+        int pegA = state.getPeg("A") != null ? state.getPeg("A").getStack().size() : 0;
+        int pegB = state.getPeg("B") != null ? state.getPeg("B").getStack().size() : 0;
+        int pegC = state.getPeg("C") != null ? state.getPeg("C").getStack().size() : 0;
+        int pegD = gameService.getCurrentConfig().getPegCount() == 4 && state.getPeg("D") != null ?
+                state.getPeg("D").getStack().size() : 0;
+
+        updatePegStatus(pegA, pegB, pegC, pegD);
+    }
+
+    private String getPegVisualization(int diskCount) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < diskCount; i++) {
+            sb.append("● ");
+        }
+        for (int i = diskCount; i < 3; i++) {
+            sb.append("○ ");
+        }
+        return sb.toString().trim();
     }
 
     private Color getDiskColor(int size) {
