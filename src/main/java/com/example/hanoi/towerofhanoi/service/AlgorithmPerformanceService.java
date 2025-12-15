@@ -30,10 +30,10 @@ public class AlgorithmPerformanceService {
                 pstmt.setInt(2, performance.getDiskCount());
                 pstmt.setInt(3, performance.getPegCount());
                 pstmt.setInt(4, performance.getMoveCount());
-                pstmt.setLong(5, performance.getExecutionTimeMs());
+                pstmt.setDouble(5, performance.getExecutionTimeMs());
 
                 pstmt.executeUpdate();
-                LOGGER.info("Algorithm performance saved for: " + performance.getAlgorithmName());
+                LOGGER.info(String.format("Algorithm performance saved: %s - %.3f ms", performance.getAlgorithmName(), performance.getExecutionTimeMs()));
             }
         } catch (SQLException e) {
             LOGGER.severe("Failed to save algorithm performance: " + e.getMessage());
