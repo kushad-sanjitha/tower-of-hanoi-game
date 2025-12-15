@@ -20,6 +20,7 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -42,8 +43,9 @@ class AlgorithmPerformanceServiceTest {
     @BeforeEach
     void setUp() {
         algorithmPerformanceService = new AlgorithmPerformanceService();
+        // Changed from 1500L to 1500.0 (double)
         testPerformance = new AlgorithmPerformance(
-                "Recursive 3-Peg Algorithm", 3, 3, 7, 1500L
+                "Recursive 3-Peg Algorithm", 3, 3, 7, 1500.0
         );
 
         // Setup logging capture
@@ -67,11 +69,12 @@ class AlgorithmPerformanceServiceTest {
             verify(mockPreparedStatement).setInt(2, 3);
             verify(mockPreparedStatement).setInt(3, 3);
             verify(mockPreparedStatement).setInt(4, 7);
-            verify(mockPreparedStatement).setLong(5, 1500L);
+            // Changed from setLong to setDouble
+            verify(mockPreparedStatement).setDouble(5, 1500.0);
             verify(mockPreparedStatement).executeUpdate();
 
-            // Verify logging
-            assertTrue(testLogHandler.hasLogContaining("Algorithm performance saved for: Recursive 3-Peg Algorithm"));
+            // Verify logging - updated log message format
+            assertTrue(testLogHandler.hasLogContaining("Algorithm performance saved: Recursive 3-Peg Algorithm - 1500.000 ms"));
         }
     }
 
@@ -104,7 +107,7 @@ class AlgorithmPerformanceServiceTest {
             verify(mockPreparedStatement).setInt(2, 3);
             verify(mockPreparedStatement).setInt(3, 3);
             verify(mockPreparedStatement).setInt(4, 7);
-            verify(mockPreparedStatement).setLong(5, 1500L);
+            verify(mockPreparedStatement).setDouble(5, 1500.0);
             verify(mockPreparedStatement).executeUpdate();
         }
     }
@@ -188,17 +191,17 @@ class AlgorithmPerformanceServiceTest {
     }
 
     @Test
-    void saveAlgorithmPerformance_SetLongThrowsSQLException_LogsError() throws SQLException {
+    void saveAlgorithmPerformance_SetDoubleThrowsSQLException_LogsError() throws SQLException {
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
             when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
             when(mockConnection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
-            doThrow(new SQLException("Set long failed")).when(mockPreparedStatement).setLong(eq(5), anyLong());
+            doThrow(new SQLException("Set double failed")).when(mockPreparedStatement).setDouble(eq(5), anyDouble());
 
             algorithmPerformanceService.saveAlgorithmPerformance(testPerformance);
 
             // Verify error log
-            assertTrue(testLogHandler.hasLogContaining("Failed to save algorithm performance: Set long failed"));
+            assertTrue(testLogHandler.hasLogContaining("Failed to save algorithm performance: Set double failed"));
 
             // Verify all parameters were attempted before the exception
             verify(mockPreparedStatement).setString(eq(1), eq("Recursive 3-Peg Algorithm"));
@@ -210,7 +213,8 @@ class AlgorithmPerformanceServiceTest {
 
     @Test
     void saveAlgorithmPerformance_MinimumData() throws SQLException {
-        AlgorithmPerformance minPerformance = new AlgorithmPerformance("Min", 1, 3, 1, 0L);
+        // Changed from 0L to 0.0
+        AlgorithmPerformance minPerformance = new AlgorithmPerformance("Min", 1, 3, 1, 0.0);
 
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
@@ -224,13 +228,17 @@ class AlgorithmPerformanceServiceTest {
             verify(mockPreparedStatement).setInt(2, 1);
             verify(mockPreparedStatement).setInt(3, 3);
             verify(mockPreparedStatement).setInt(4, 1);
-            verify(mockPreparedStatement).setLong(5, 0L);
+            // Changed from setLong to setDouble
+            verify(mockPreparedStatement).setDouble(5, 0.0);
         }
     }
 
     @Test
     void saveAlgorithmPerformance_MaximumData() throws SQLException {
-        AlgorithmPerformance maxPerformance = new AlgorithmPerformance("A".repeat(100), 100, 4, 999999, Long.MAX_VALUE);
+        // Changed from Long.MAX_VALUE to Double.MAX_VALUE
+        AlgorithmPerformance maxPerformance = new AlgorithmPerformance(
+                "A".repeat(100), 100, 4, 999999, Double.MAX_VALUE
+        );
 
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
@@ -244,7 +252,8 @@ class AlgorithmPerformanceServiceTest {
             verify(mockPreparedStatement).setInt(2, 100);
             verify(mockPreparedStatement).setInt(3, 4);
             verify(mockPreparedStatement).setInt(4, 999999);
-            verify(mockPreparedStatement).setLong(5, Long.MAX_VALUE);
+            // Changed from setLong to setDouble
+            verify(mockPreparedStatement).setDouble(5, Double.MAX_VALUE);
         }
     }
 
@@ -258,8 +267,8 @@ class AlgorithmPerformanceServiceTest {
 
             algorithmPerformanceService.saveAlgorithmPerformance(testPerformance);
 
-            // Should still log success even if 0 rows updated (technically a successful execution)
-            assertTrue(testLogHandler.hasLogContaining("Algorithm performance saved for: Recursive 3-Peg Algorithm"));
+            // Should still log success even if 0 rows updated
+            assertTrue(testLogHandler.hasLogContaining("Algorithm performance saved: Recursive 3-Peg Algorithm - 1500.000 ms"));
         }
     }
 
@@ -273,14 +282,14 @@ class AlgorithmPerformanceServiceTest {
 
             algorithmPerformanceService.saveAlgorithmPerformance(testPerformance);
 
-            // Should still log success (executeUpdate can return -1 for some SQL statements)
-            assertTrue(testLogHandler.hasLogContaining("Algorithm performance saved for: Recursive 3-Peg Algorithm"));
+            // Should still log success
+            assertTrue(testLogHandler.hasLogContaining("Algorithm performance saved: Recursive 3-Peg Algorithm - 1500.000 ms"));
         }
     }
 
     @Test
     void saveAlgorithmPerformance_EmptyAlgorithmName() throws SQLException {
-        AlgorithmPerformance emptyNamePerformance = new AlgorithmPerformance("", 3, 3, 7, 1500L);
+        AlgorithmPerformance emptyNamePerformance = new AlgorithmPerformance("", 3, 3, 7, 1500.0);
 
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
@@ -291,6 +300,7 @@ class AlgorithmPerformanceServiceTest {
             algorithmPerformanceService.saveAlgorithmPerformance(emptyNamePerformance);
 
             verify(mockPreparedStatement).setString(1, "");
+            verify(mockPreparedStatement).setDouble(5, 1500.0);
         }
     }
 
@@ -301,7 +311,7 @@ class AlgorithmPerformanceServiceTest {
         performance.setDiskCount(3);
         performance.setPegCount(3);
         performance.setMoveCount(7);
-        performance.setExecutionTimeMs(1500L);
+        performance.setExecutionTimeMs(1500.0);
 
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
@@ -312,17 +322,18 @@ class AlgorithmPerformanceServiceTest {
             algorithmPerformanceService.saveAlgorithmPerformance(performance);
 
             verify(mockPreparedStatement).setString(1, null);
+            verify(mockPreparedStatement).setDouble(5, 1500.0);
         }
     }
 
     @Test
     void algorithmPerformanceModelTest() {
-        AlgorithmPerformance performance = new AlgorithmPerformance("Test", 3, 3, 7, 1000L);
+        AlgorithmPerformance performance = new AlgorithmPerformance("Test", 3, 3, 7, 1000.5);
         assertEquals("Test", performance.getAlgorithmName());
         assertEquals(3, performance.getDiskCount());
         assertEquals(3, performance.getPegCount());
         assertEquals(7, performance.getMoveCount());
-        assertEquals(1000L, performance.getExecutionTimeMs());
+        assertEquals(1000.5, performance.getExecutionTimeMs(), 0.001);
         assertEquals(0, performance.getId());
         assertNull(performance.getTimestamp());
 
@@ -332,7 +343,7 @@ class AlgorithmPerformanceServiceTest {
         performance.setDiskCount(4);
         performance.setPegCount(5);
         performance.setMoveCount(8);
-        performance.setExecutionTimeMs(2000L);
+        performance.setExecutionTimeMs(2000.75);
 
         assertEquals(1, performance.getId());
         assertNotNull(performance.getTimestamp());
@@ -340,7 +351,7 @@ class AlgorithmPerformanceServiceTest {
         assertEquals(4, performance.getDiskCount());
         assertEquals(5, performance.getPegCount());
         assertEquals(8, performance.getMoveCount());
-        assertEquals(2000L, performance.getExecutionTimeMs());
+        assertEquals(2000.75, performance.getExecutionTimeMs(), 0.001);
     }
 
     @Test
@@ -350,17 +361,17 @@ class AlgorithmPerformanceServiceTest {
         assertEquals(0, performance.getDiskCount());
         assertEquals(0, performance.getPegCount());
         assertEquals(0, performance.getMoveCount());
-        assertEquals(0, performance.getExecutionTimeMs());
+        assertEquals(0.0, performance.getExecutionTimeMs(), 0.001);
         assertNull(performance.getTimestamp());
         assertEquals(0, performance.getId());
 
-        // Test parameterized constructor
-        AlgorithmPerformance paramPerformance = new AlgorithmPerformance("Test", 1, 2, 3, 4L);
+        // Test parameterized constructor with decimal time
+        AlgorithmPerformance paramPerformance = new AlgorithmPerformance("Test", 1, 2, 3, 4.567);
         assertEquals("Test", paramPerformance.getAlgorithmName());
         assertEquals(1, paramPerformance.getDiskCount());
         assertEquals(2, paramPerformance.getPegCount());
         assertEquals(3, paramPerformance.getMoveCount());
-        assertEquals(4L, paramPerformance.getExecutionTimeMs());
+        assertEquals(4.567, paramPerformance.getExecutionTimeMs(), 0.001);
     }
 
     @Test
@@ -401,7 +412,7 @@ class AlgorithmPerformanceServiceTest {
 
     @Test
     void saveAlgorithmPerformance_WithNullInMiddleOfSettingParameters_ContinuesToLog() throws SQLException {
-        AlgorithmPerformance performance = new AlgorithmPerformance(null, 3, 3, 7, 1500L);
+        AlgorithmPerformance performance = new AlgorithmPerformance(null, 3, 3, 7, 1500.0);
 
         try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
             mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
@@ -415,7 +426,52 @@ class AlgorithmPerformanceServiceTest {
             verify(mockPreparedStatement).setInt(2, 3);
             verify(mockPreparedStatement).setInt(3, 3);
             verify(mockPreparedStatement).setInt(4, 7);
-            verify(mockPreparedStatement).setLong(5, 1500L);
+            verify(mockPreparedStatement).setDouble(5, 1500.0);
+        }
+    }
+
+    @Test
+    void saveAlgorithmPerformance_DecimalExecutionTime() throws SQLException {
+        // Test with decimal execution time (e.g., 0.123 ms)
+        AlgorithmPerformance decimalPerformance = new AlgorithmPerformance(
+                "Recursive 3-Peg Algorithm", 5, 3, 31, 0.456
+        );
+
+        try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
+            mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
+            when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
+            when(mockConnection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
+            when(mockPreparedStatement.executeUpdate()).thenReturn(1);
+
+            algorithmPerformanceService.saveAlgorithmPerformance(decimalPerformance);
+
+            verify(mockPreparedStatement).setString(1, "Recursive 3-Peg Algorithm");
+            verify(mockPreparedStatement).setInt(2, 5);
+            verify(mockPreparedStatement).setInt(3, 3);
+            verify(mockPreparedStatement).setInt(4, 31);
+            verify(mockPreparedStatement).setDouble(5, 0.456);
+
+            // Check log format with 3 decimal places
+            assertTrue(testLogHandler.hasLogContaining("Algorithm performance saved: Recursive 3-Peg Algorithm - 0.456 ms"));
+        }
+    }
+
+    @Test
+    void saveAlgorithmPerformance_VerySmallExecutionTime() throws SQLException {
+        // Test with very small execution time
+        AlgorithmPerformance smallTimePerformance = new AlgorithmPerformance(
+                "Fast Algorithm", 5, 3, 31, 0.001
+        );
+
+        try (MockedStatic<DatabaseConnection> mockedStatic = mockStatic(DatabaseConnection.class)) {
+            mockedStatic.when(DatabaseConnection::getInstance).thenReturn(mockDatabaseConnection);
+            when(mockDatabaseConnection.getConnection()).thenReturn(mockConnection);
+            when(mockConnection.prepareStatement(anyString())).thenReturn(mockPreparedStatement);
+            when(mockPreparedStatement.executeUpdate()).thenReturn(1);
+
+            algorithmPerformanceService.saveAlgorithmPerformance(smallTimePerformance);
+
+            verify(mockPreparedStatement).setDouble(5, 0.001);
         }
     }
 
