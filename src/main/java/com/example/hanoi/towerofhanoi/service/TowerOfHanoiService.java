@@ -5,6 +5,7 @@ import com.example.hanoi.towerofhanoi.database.DatabaseSetup;
 import com.example.hanoi.towerofhanoi.engine.*;
 import com.example.hanoi.towerofhanoi.enums.AlgorithmType;
 import com.example.hanoi.towerofhanoi.enums.ErrorType;
+import com.example.hanoi.towerofhanoi.enums.GameStatus;
 import com.example.hanoi.towerofhanoi.exception.InvalidMoveException;
 import com.example.hanoi.towerofhanoi.model.*;
 import com.example.hanoi.towerofhanoi.rules.MoveValidator;
@@ -39,7 +40,6 @@ public class TowerOfHanoiService {
         }
 
         this.currentConfig = config;
-
         this.gameStartTime = System.currentTimeMillis();
 
         currentGameState = new GameState(config.getDiskCount(), config.getPegCount());
@@ -84,21 +84,6 @@ public class TowerOfHanoiService {
             return result;
         }
 
-        if (userMoves.size() != userMoveCount) {
-            result.setValid(false);
-            result.setMessage(ErrorType.MOVE_COUNT_MISMATCH.getFormattedMessage(
-                    userMoves.size(), userMoveCount));
-            result.setErrorType(ErrorType.MOVE_COUNT_MISMATCH);
-            return result;
-        }
-
-        if (userMoveCount != optimalMoveCount) {
-            result.setValid(false);
-            result.setMessage(ErrorType.WRONG_MOVE_COUNT.getFormattedMessage(optimalMoveCount));
-            result.setErrorType(ErrorType.WRONG_MOVE_COUNT);
-            return result;
-        }
-
         try {
             GameState testState = copyGameState(initialGameState);
 
@@ -111,14 +96,18 @@ public class TowerOfHanoiService {
 
             String targetPeg = currentConfig.getPegCount() == 3 ? "C" : "D";
             if (finalChecker.isSolved(testState, targetPeg, currentConfig.getDiskCount())) {
+                boolean isOptimal = (userMoveCount == optimalMoveCount);
+
+                // Use enum names as result codes
                 result.setValid(true);
-                result.setMessage("CONGRATULATIONS! You solved it optimally!");
+                result.setMessage(isOptimal ?
+                        GameStatus.OPTIMAL_SOLUTION_LABEL.name() :
+                        GameStatus.NON_OPTIMAL_SOLUTION_LABEL.name());
+
                 currentGameState = testState;
 
                 try {
                     long gameDuration = System.currentTimeMillis() - gameStartTime;
-                    boolean isOptimal = (userMoveCount == optimalMoveCount);
-
                     PlayerScore score = new PlayerScore(
                             currentConfig.getPlayerName(),
                             currentConfig.getDiskCount(),
@@ -128,9 +117,8 @@ public class TowerOfHanoiService {
                             gameDuration
                     );
                     playerScoreService.savePlayerScore(score);
-                    LOGGER.info("Player score saved for: " + currentConfig.getPlayerName());
                 } catch (Exception e) {
-                    LOGGER.warning("Failed to save player score (game still valid): " + e.getMessage());
+                    LOGGER.warning("Failed to save player score: " + e.getMessage());
                 }
 
             } else {
