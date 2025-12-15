@@ -3,140 +3,417 @@
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
+<?import javafx.scene.shape.*?>
+<?import javafx.scene.paint.*?>
+<?import javafx.scene.effect.*?>
+<?import javafx.scene.text.*?>
 
-<VBox alignment="TOP_CENTER" spacing="10" xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.example.hanoi.towerofhanoi.ui.TowerOfHanoiController"
-      style="-fx-background-color: white;">
+<ScrollPane xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.example.hanoi.towerofhanoi.ui.TowerOfHanoiController"
+            style="-fx-background-color: transparent; -fx-background: transparent;"
+            fitToWidth="true"
+            hbarPolicy="NEVER"
+            vbarPolicy="AS_NEEDED">
 
-    <padding>
-        <Insets top="20" right="20" bottom="20" left="20"/>
-    </padding>
+    <VBox style="-fx-background-color: linear-gradient(to bottom, #0A0F1F 0%, #0F1729 100%);"
+          spacing="20"
+          alignment="TOP_CENTER">
 
-    <!-- Title -->
-    <Label text="TOWER OF HANOI" style="-fx-font-size: 24px; -fx-font-weight: bold;">
         <padding>
-            <Insets bottom="10"/>
+            <Insets top="20" right="20" bottom="40" left="20"/>
         </padding>
-    </Label>
 
-    <!-- Game Setup Section -->
-    <HBox spacing="20" alignment="CENTER_LEFT">
-        <VBox spacing="5">
-            <Label text="Game Setup" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
+        <!-- Animated Background Elements -->
+        <Pane prefHeight="50">
+            <!-- Floating particles -->
+            <Circle radius="2" fill="#4C6FFF" opacity="0.3">
+                <translateX>150</translateX>
+                <translateY>100</translateY>
+            </Circle>
+            <Circle radius="1.5" fill="#2BB673" opacity="0.2">
+                <translateX>400</translateX>
+                <translateY>300</translateY>
+            </Circle>
+            <Circle radius="1" fill="#4C6FFF" opacity="0.4">
+                <translateX>600</translateX>
+                <translateY>200</translateY>
+            </Circle>
+        </Pane>
 
-            <HBox spacing="10" alignment="CENTER_LEFT">
-                <Label text="Player Name:"/>
-                <TextField fx:id="playerNameField" prefWidth="150" promptText="Enter your name"/>
-            </HBox>
+        <!-- Header Section -->
+        <VBox spacing="10" alignment="CENTER">
+            <Label text="TOWER OF HANOI" style="-fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: linear-gradient(to right, #4C6FFF, #2BB673, #4C6FFF);">
+                <effect>
+                    <DropShadow color="#4C6FFF" radius="20" spread="0.2"/>
+                </effect>
+            </Label>
 
-            <HBox spacing="10" alignment="CENTER_LEFT">
-                <Label text="Number of Disks:"/>
-                <Label fx:id="diskCountLabel" text="5" style="-fx-font-weight: bold; -fx-text-fill: #2196F3;"/>
-                <Button text="Randomize (5-10)" onAction="#randomizeDisks"/>
-            </HBox>
-
-            <HBox spacing="10" alignment="CENTER_LEFT">
-                <Label text="Number of Pegs:"/>
-                <fx:define>
-                    <ToggleGroup fx:id="pegToggleGroup"/>
-                </fx:define>
-                <RadioButton text="3 Pegs" toggleGroup="$pegToggleGroup" userData="3" selected="true"/>
-                <RadioButton text="4 Pegs" toggleGroup="$pegToggleGroup" userData="4"/>
-            </HBox>
-
-            <Button text="Start New Game" onAction="#startNewGame"
-                    style="-fx-background-color: #4CAF50; -fx-text-fill: white; -fx-font-weight: bold;">
-                <padding>
-                    <Insets top="8" bottom="8" left="20" right="20"/>
-                </padding>
-            </Button>
+            <Label text="Solve the classic puzzle with modern algorithms"
+                   style="-fx-text-fill: #B0B7C3; -fx-font-size: 14px;"/>
         </VBox>
 
-        <Separator orientation="VERTICAL" prefHeight="100"/>
+        <!-- Main Content Container -->
+        <GridPane hgap="20" vgap="20" GridPane.hgrow="ALWAYS">
+            <columnConstraints>
+                <ColumnConstraints percentWidth="45" minWidth="350"/>
+                <ColumnConstraints percentWidth="55" minWidth="400"/>
+            </columnConstraints>
 
-        <!-- Game Rules -->
-        <VBox spacing="5" prefWidth="300">
-            <Label text="Game Rules" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
-            <TextArea editable="false" wrapText="true" prefRowCount="6" style="-fx-background-color: #f9f9f9;">
-                1. Move all disks from Source (A) to Destination (D)
-                2. Only move one disk at a time
-                3. Larger disk cannot be placed on smaller disk
-                4. Use auxiliary peg/s (B, C) to help move disks
-                5. Enter your guess for number of moves
-                6. Enter your move sequence
-            </TextArea>
+            <!-- Left Column - Game Setup -->
+            <VBox spacing="15" GridPane.columnIndex="0">
+                <!-- Setup Card -->
+                <VBox style="-fx-background-color: rgba(255, 255, 255, 0.05);
+                             -fx-background-radius: 10;
+                             -fx-border-color: rgba(76, 111, 255, 0.2);
+                             -fx-border-radius: 10;
+                             -fx-border-width: 1;
+                             -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 10, 0.5, 0, 2);"
+                      spacing="15"
+                      VBox.vgrow="ALWAYS">
+
+                    <padding>
+                        <Insets top="20" right="20" bottom="20" left="20"/>
+                    </padding>
+
+                    <Label text="Game Setup" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;"/>
+
+                    <!-- Player Name -->
+                    <VBox spacing="5">
+                        <Label text="Player Name:" style="-fx-text-fill: #B0B7C3;"/>
+                        <TextField fx:id="playerNameField"
+                                   promptText="Enter your name"
+                                   style="-fx-background-color: rgba(255, 255, 255, 0.07);
+                                          -fx-text-fill: white;
+                                          -fx-background-radius: 5;
+                                          -fx-border-color: rgba(255, 255, 255, 0.2);
+                                          -fx-border-radius: 5;"/>
+                    </VBox>
+
+                    <!-- Disk Count -->
+                    <VBox spacing="5">
+                        <Label text="Number of Disks:" style="-fx-text-fill: #B0B7C3;"/>
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label fx:id="diskCountLabel" text="5"
+                                   style="-fx-font-size: 20px; -fx-font-weight: bold; -fx-text-fill: #4C6FFF;"/>
+                            <Button text="Randomize (5-10)" onAction="#randomizeDisks"
+                                    style="-fx-background-color: rgba(76, 111, 255, 0.1);
+                                           -fx-text-fill: #4C6FFF;
+                                           -fx-border-color: rgba(76, 111, 255, 0.3);
+                                           -fx-border-radius: 5;
+                                           -fx-background-radius: 5;
+                                           -fx-cursor: hand;"/>
+                        </HBox>
+                    </VBox>
+
+                    <!-- Peg Count -->
+                    <VBox spacing="5">
+                        <Label text="Number of Pegs:" style="-fx-text-fill: #B0B7C3;"/>
+                        <HBox spacing="15">
+                            <fx:define>
+                                <ToggleGroup fx:id="pegToggleGroup"/>
+                            </fx:define>
+                            <RadioButton text="3 Pegs" toggleGroup="$pegToggleGroup" userData="3" selected="true"
+                                         style="-fx-text-fill: #B0B7C3;"/>
+                            <RadioButton text="4 Pegs" toggleGroup="$pegToggleGroup" userData="4"
+                                         style="-fx-text-fill: #B0B7C3;"/>
+                        </HBox>
+                    </VBox>
+
+                    <!-- Start Button -->
+                    <Button text="Start New Game" onAction="#startNewGame"
+                            style="-fx-background-color: linear-gradient(to right, #4C6FFF, #3A5BD9);
+                                   -fx-text-fill: white;
+                                   -fx-font-weight: bold;
+                                   -fx-font-size: 14px;
+                                   -fx-background-radius: 5;
+                                   -fx-cursor: hand;
+                                   -fx-effect: dropshadow(gaussian, rgba(76, 111, 255, 0.4), 10, 0.5, 0, 2);">
+                        <padding>
+                            <Insets top="10" bottom="10" left="20" right="20"/>
+                        </padding>
+                    </Button>
+                </VBox>
+
+                <!-- Game Rules -->
+                <VBox spacing="15" style="-fx-background-color: rgba(26, 35, 58, 0.9);
+                          -fx-background-radius: 10;
+                          -fx-border-color: rgba(43, 182, 115, 0.4);
+                          -fx-border-radius: 10;
+                          -fx-border-width: 1;
+                          -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 15, 0, 0, 3);"
+                      VBox.vgrow="ALWAYS">
+
+                    <padding>
+                        <Insets top="20" right="20" bottom="20" left="20"/>
+                    </padding>
+
+                    <Label text="Game Rules" style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #2BB673;"/>
+
+                    <TextArea editable="false" wrapText="true" prefRowCount="8"
+                              style="-fx-background-color: rgba(15, 23, 41, 0.95);
+                     -fx-text-fill: #B0E6FF;
+                     -fx-font-size: 13px;
+                     -fx-border-color: rgba(43, 182, 115, 0.5);
+                     -fx-border-radius: 8;
+                     -fx-background-radius: 8;
+                     -fx-effect: innershadow(gaussian, rgba(0, 0, 0, 0.5), 10, 0, 0, 2);
+                     -fx-control-inner-background: rgba(15, 23, 41, 0.95);
+                     -fx-font-weight: normal;"
+                              text="1. Move all disks from Source (A) to Destination (C/D)&#10;2. Only move one disk at a time&#10;3. Larger disk cannot be placed on smaller disk&#10;4. Use auxiliary peg/s (B, C) to help move disks&#10;5. Enter your guess for number of moves&#10;6. Enter your move sequence in format: A-&gt;B, B-&gt;C&#10;7. Click algorithm buttons for automated solutions"/>
+
+                    <!-- Game Progress Visualization -->
+                    <VBox spacing="10" style="-fx-padding: 10 0 0 0;">
+                        <Label text="Game Progress" style="-fx-font-weight: bold; -fx-text-fill: #4C6FFF;"/>
+
+                        <!-- Progress Bar - FIXED VERSION -->
+                        <VBox spacing="5">
+                            <HBox alignment="CENTER_LEFT">
+                                <Label text="Current Progress:" style="-fx-text-fill: #B0B7C3;"/>
+                                <Label fx:id="progressPercentage" text="0%"
+                                       style="-fx-text-fill: #2BB673; -fx-font-weight: bold; -fx-padding: 0 0 0 5;"/>
+                            </HBox>
+                            <!-- Fixed ProgressBar to take full width -->
+                            <ProgressBar fx:id="gameProgressBar"
+                                         prefHeight="25"
+                                         maxWidth="Infinity"
+                                         style="-fx-background-color: rgba(255, 255, 255, 0.1);
+                                                -fx-background-radius: 8;
+                                                -fx-border-radius: 8;
+                                                -fx-effect: innershadow(gaussian, rgba(0, 0, 0, 0.5), 8, 0, 0, 2);">
+                                <style>
+                                    .bar {
+                                    -fx-background-color: linear-gradient(to right, #4C6FFF, #2BB673);
+                                    -fx-background-radius: 8;
+                                    -fx-border-radius: 8;
+                                    -fx-effect: innershadow(gaussian, rgba(255, 255, 255, 0.3), 3, 0, 0, 1);
+                                    -fx-padding: 5;
+                                    }
+                                    .track {
+                                    -fx-background-color: rgba(255, 255, 255, 0.05);
+                                    -fx-background-radius: 8;
+                                    -fx-border-color: rgba(76, 111, 255, 0.3);
+                                    -fx-border-radius: 8;
+                                    -fx-border-width: 1;
+                                    }
+                                </style>
+                            </ProgressBar>
+                        </VBox>
+
+                        <!-- Progress Details -->
+                        <VBox spacing="5">
+                            <HBox spacing="10">
+                                <Label text="Completed Moves:" style="-fx-text-fill: #B0B7C3; -fx-min-width: 120;"/>
+                                <Label fx:id="completedMovesLabel" text="0" style="-fx-text-fill: #B0E6FF; -fx-font-weight: bold;"/>
+                            </HBox>
+                            <HBox spacing="10">
+                                <Label text="Total Moves:" style="-fx-text-fill: #B0B7C3; -fx-min-width: 120;"/>
+                                <Label fx:id="totalMovesLabel" text="0" style="-fx-text-fill: #B0E6FF; -fx-font-weight: bold;"/>
+                            </HBox>
+                            <HBox spacing="10">
+                                <Label text="Time Elapsed:" style="-fx-text-fill: #B0B7C3; -fx-min-width: 120;"/>
+                                <Label fx:id="timeElapsedLabel" text="00:00" style="-fx-text-fill: #B0E6FF; -fx-font-weight: bold;"/>
+                            </HBox>
+                        </VBox>
+
+                        <!-- Progress Visualization -->
+                        <VBox spacing="5">
+                            <Label text="Peg Status:" style="-fx-text-fill: #B0B7C3;"/>
+                            <HBox spacing="15" alignment="CENTER">
+                                <VBox alignment="CENTER" spacing="2">
+                                    <Label text="A" style="-fx-font-weight: bold; -fx-text-fill: #4C6FFF;"/>
+                                    <Label fx:id="pegAStatus" text="● ● ●" style="-fx-text-fill: #2BB673; -fx-font-size: 16px;"/>
+                                </VBox>
+                                <VBox alignment="CENTER" spacing="2">
+                                    <Label text="B" style="-fx-font-weight: bold; -fx-text-fill: #4C6FFF;"/>
+                                    <Label fx:id="pegBStatus" text="○ ○ ○" style="-fx-text-fill: #FFB74D; -fx-font-size: 16px;"/>
+                                </VBox>
+                                <VBox alignment="CENTER" spacing="2">
+                                    <Label text="C" style="-fx-font-weight: bold; -fx-text-fill: #4C6FFF;"/>
+                                    <Label fx:id="pegCStatus" text="○ ○ ○" style="-fx-text-fill: #FFB74D; -fx-font-size: 16px;"/>
+                                </VBox>
+                                <VBox alignment="CENTER" spacing="2" fx:id="pegDContainer">
+                                    <Label text="D" style="-fx-font-weight: bold; -fx-text-fill: #4C6FFF;"/>
+                                    <Label fx:id="pegDStatus" text="○ ○ ○" style="-fx-text-fill: #FFB74D; -fx-font-size: 16px;"/>
+                                </VBox>
+                            </HBox>
+                        </VBox>
+                    </VBox>
+                </VBox>
+            </VBox>
+
+            <!-- Right Column - Tower Visualization & Algorithms -->
+            <VBox spacing="20" GridPane.columnIndex="1">
+                <!-- Tower Visualization Card -->
+                <VBox spacing="15"
+                      style="-fx-background-color: rgba(255, 255, 255, 0.05);
+                             -fx-background-radius: 10;
+                             -fx-border-color: rgba(255, 183, 77, 0.2);
+                             -fx-border-radius: 10;
+                             -fx-border-width: 1;
+                             -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.3), 10, 0.5, 0, 2);"
+                      alignment="CENTER"
+                      VBox.vgrow="ALWAYS">
+
+                    <padding>
+                        <Insets top="20" right="20" bottom="20" left="20"/>
+                    </padding>
+
+                    <Label text="Current Tower State"
+                           style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;"/>
+
+                    <HBox fx:id="towerContainer" spacing="40" alignment="CENTER">
+                        <!-- Pegs will be added dynamically -->
+                    </HBox>
+
+                    <Label fx:id="towerStateLabel" text="No game active"
+                           style="-fx-text-fill: #9cc7ff; -fx-font-style: italic;"/>
+                </VBox>
+
+                <!-- Solution Input Card -->
+                <VBox spacing="15"
+                      style="-fx-background-color: rgba(255, 255, 255, 0.05);
+                             -fx-background-radius: 10;
+                             -fx-border-color: rgba(76, 111, 255, 0.2);
+                             -fx-border-radius: 10;
+                             -fx-border-width: 1;"
+                      VBox.vgrow="ALWAYS">
+
+                    <padding>
+                        <Insets top="20" right="20" bottom="20" left="20"/>
+                    </padding>
+
+                    <Label text="Enter Your Solution"
+                           style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: white;"/>
+
+                    <!-- Move Count Guess -->
+                    <VBox spacing="5">
+                        <Label text="Number of moves needed:" style="-fx-text-fill: #B0B7C3;"/>
+                        <TextField fx:id="moveCountField"
+                                   promptText="Your guess"
+                                   style="-fx-background-color: rgba(255, 255, 255, 0.07);
+                                          -fx-text-fill: white;
+                                          -fx-background-radius: 5;
+                                          -fx-border-color: rgba(255, 255, 255, 0.2);
+                                          -fx-border-radius: 5;"/>
+                    </VBox>
+
+                    <!-- Move Sequence -->
+                    <VBox spacing="5">
+                        <Label text="Move sequence (Format: A->B, B->C):" style="-fx-text-fill: #B0B7C3;"/>
+                        <HBox spacing="10">
+                            <TextField fx:id="movesInputField"
+                                       promptText="Enter your move sequence"
+                                       style="-fx-background-color: rgba(255, 255, 255, 0.07);
+                                              -fx-text-fill: white;
+                                              -fx-background-radius: 5;
+                                              -fx-border-color: rgba(255, 255, 255, 0.2);
+                                              -fx-border-radius: 5;"
+                                       HBox.hgrow="ALWAYS"/>
+                            <Button text="Submit Solution" onAction="#submitMoves"
+                                    style="-fx-background-color: linear-gradient(to right, #2BB673, #1E9D5F);
+                                           -fx-text-fill: white;
+                                           -fx-font-weight: bold;
+                                           -fx-background-radius: 5;
+                                           -fx-cursor: hand;"/>
+                        </HBox>
+                    </VBox>
+                </VBox>
+
+                <!-- Algorithms Card -->
+                <VBox spacing="15"
+                      style="-fx-background-color: rgba(26, 35, 58, 0.9);
+                             -fx-background-radius: 10;
+                             -fx-border-color: rgba(156, 39, 176, 0.4);
+                             -fx-border-radius: 10;
+                             -fx-border-width: 1;
+                             -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 15, 0, 0, 3);"
+                      VBox.vgrow="ALWAYS">
+
+                    <padding>
+                        <Insets top="20" right="20" bottom="20" left="20"/>
+                    </padding>
+
+                    <Label text="Solve Using Algorithms"
+                           style="-fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #9C27B0;"/>
+
+                    <Label text="Click any button to automatically solve using that algorithm:"
+                           style="-fx-text-fill: #C5B0FF; -fx-font-size: 13px;"/>
+
+                    <!-- 3 Peg Algorithms -->
+                    <VBox spacing="10">
+                        <Label text="3 Peg Algorithms" style="-fx-font-weight: bold; -fx-text-fill: #4C6FFF;"/>
+                        <HBox spacing="10">
+                            <Button text="Recursive Algorithm" onAction="#solveWithRecursiveAlgorithm"
+                                    style="-fx-background-color: rgba(76, 111, 255, 0.15);
+                                           -fx-text-fill: #8BA3FF;
+                                           -fx-border-color: rgba(76, 111, 255, 0.4);
+                                           -fx-border-radius: 5;
+                                           -fx-background-radius: 5;
+                                           -fx-cursor: hand;
+                                           -fx-font-weight: bold;"/>
+                            <Button text="Iterative Algorithm" onAction="#solveWithIterativeAlgorithm"
+                                    style="-fx-background-color: rgba(76, 111, 255, 0.15);
+                                           -fx-text-fill: #8BA3FF;
+                                           -fx-border-color: rgba(76, 111, 255, 0.4);
+                                           -fx-border-radius: 5;
+                                           -fx-background-radius: 5;
+                                           -fx-cursor: hand;
+                                           -fx-font-weight: bold;"/>
+                        </HBox>
+                    </VBox>
+
+                    <!-- 4 Peg Algorithms -->
+                    <VBox spacing="10">
+                        <Label text="4 Peg Algorithms" style="-fx-font-weight: bold; -fx-text-fill: #2BB673;"/>
+                        <HBox spacing="10">
+                            <Button text="Double Buffer Algorithm" onAction="#solveWithDoubleBufferAlgorithm"
+                                    style="-fx-background-color: rgba(43, 182, 115, 0.15);
+                                           -fx-text-fill: #6BFFB6;
+                                           -fx-border-color: rgba(43, 182, 115, 0.4);
+                                           -fx-border-radius: 5;
+                                           -fx-background-radius: 5;
+                                           -fx-cursor: hand;
+                                           -fx-font-weight: bold;"/>
+                            <Button text="Frame-Stewart Algorithm" onAction="#solveWithFrameStewartAlgorithm"
+                                    style="-fx-background-color: rgba(43, 182, 115, 0.15);
+                                           -fx-text-fill: #6BFFB6;
+                                           -fx-border-color: rgba(43, 182, 115, 0.4);
+                                           -fx-border-radius: 5;
+                                           -fx-background-radius: 5;
+                                           -fx-cursor: hand;
+                                           -fx-font-weight: bold;"/>
+                        </HBox>
+                    </VBox>
+
+                    <!-- Solution Display -->
+                    <TextArea fx:id="solutionTextArea"
+                              promptText="Algorithm solutions will appear here..."
+                              editable="false"
+                              wrapText="true"
+                              prefRowCount="8"
+                              style="-fx-background-color: rgba(15, 23, 41, 0.95);
+                                     -fx-text-fill: #B0E6FF;
+                                     -fx-font-family: 'Monospace';
+                                     -fx-font-size: 12px;
+                                     -fx-border-color: rgba(156, 39, 176, 0.5);
+                                     -fx-border-radius: 8;
+                                     -fx-background-radius: 8;
+                                     -fx-effect: innershadow(gaussian, rgba(0, 0, 0, 0.5), 10, 0, 0, 2);
+                                     -fx-control-inner-background: rgba(15, 23, 41, 0.95);"
+                              VBox.vgrow="ALWAYS"/>
+                </VBox>
+            </VBox>
+        </GridPane>
+
+        <!-- Status Section -->
+        <VBox spacing="5" alignment="CENTER" style="-fx-background-color: rgba(0, 0, 0, 0.2);
+                                                    -fx-background-radius: 10;
+                                                    -fx-padding: 15;">
+            <Label fx:id="statusLabel" text="Click 'Start New Game' to begin"
+                   style="-fx-text-fill: #B0B7C3; -fx-font-size: 14px;"/>
+            <Label fx:id="resultLabel" text=""
+                   style="-fx-font-weight: bold; -fx-font-size: 16px; -fx-text-fill: #4C6FFF;"/>
         </VBox>
-    </HBox>
 
-    <Separator/>
-
-    <!-- Tower Visualization -->
-    <VBox spacing="10" alignment="CENTER">
-        <Label text="Current Tower State" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
-
-        <HBox fx:id="towerContainer" spacing="50" alignment="CENTER">
-            <!-- Pegs will be added dynamically -->
-        </HBox>
-
-        <Label fx:id="towerStateLabel" text="All disks are on Peg A"
-               style="-fx-text-fill: #666; -fx-font-style: italic;"/>
     </VBox>
-
-    <Separator/>
-
-    <!-- Move Input Section -->
-    <VBox spacing="10" alignment="CENTER">
-        <Label text="Enter Your Solution" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
-
-        <HBox spacing="10" alignment="CENTER">
-            <Label text="Number of moves needed:"/>
-            <TextField fx:id="moveCountField" prefWidth="100" promptText="Your guess"/>
-        </HBox>
-
-        <HBox spacing="10" alignment="CENTER">
-            <Label text="Move sequence (Format: A->B, B->C):"/>
-            <TextField fx:id="movesInputField" prefWidth="400" promptText="Enter your move sequence"/>
-            <Button text="Submit Solution" onAction="#submitMoves"
-                    style="-fx-background-color: #2196F3; -fx-text-fill: white; -fx-font-weight: bold;"/>
-        </HBox>
-    </VBox>
-
-    <Separator/>
-
-    <!-- Algorithm Solutions -->
-    <VBox spacing="10" alignment="CENTER">
-        <Label text="Solve Using Algorithms" style="-fx-font-size: 14px; -fx-font-weight: bold;"/>
-
-        <Label text="Click any button to automatically solve using that algorithm:"
-               style="-fx-text-fill: #666;"/>
-
-        <HBox spacing="20" alignment="CENTER">
-            <VBox spacing="5">
-                <Label text="3 Peg Algorithms" style="-fx-font-weight: bold;"/>
-                <HBox spacing="5">
-                    <Button text="Recursive Algorithm" onAction="#solveWithRecursiveAlgorithm"/>
-                    <Button text="Iterative Algorithm" onAction="#solveWithIterativeAlgorithm"/>
-                </HBox>
-            </VBox>
-
-            <VBox spacing="5">
-                <Label text="4 Peg Algorithms" style="-fx-font-weight: bold;"/>
-                <HBox spacing="5">
-                    <Button text="Double Buffer Algorithm" onAction="#solveWithDoubleBufferAlgorithm"/>
-                    <Button text="Frame-Stewart Algorithm" onAction="#solveWithFrameStewartAlgorithm"/>
-                </HBox>
-            </VBox>
-        </HBox>
-
-        <TextArea fx:id="solutionTextArea" prefRowCount="5" prefWidth="600"
-                  editable="false" wrapText="true" style="-fx-font-family: monospace;"
-                  promptText="Algorithm solutions will appear here..."/>
-    </VBox>
-
-    <!-- Status and Results -->
-    <VBox spacing="5" alignment="CENTER">
-        <Label fx:id="statusLabel" text="Click 'Start New Game' to begin" style="-fx-text-fill: #666;"/>
-        <Label fx:id="resultLabel" text="" style="-fx-font-weight: bold; -fx-font-size: 14px;"/>
-    </VBox>
-
-</VBox>
+</ScrollPane>
