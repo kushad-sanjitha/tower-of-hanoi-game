@@ -8,13 +8,13 @@ public class AlgorithmPerformance {
     private int diskCount;
     private int pegCount;
     private int moveCount;
-    private long executionTimeMs;
+    private double executionTimeMs;
     private LocalDateTime timestamp;
 
     public AlgorithmPerformance() {}
 
     public AlgorithmPerformance(String algorithmName, int diskCount, int pegCount,
-                                int moveCount, long executionTimeMs) {
+                                int moveCount, double executionTimeMs) {
         this.algorithmName = algorithmName;
         this.diskCount = diskCount;
         this.pegCount = pegCount;
@@ -37,8 +37,8 @@ public class AlgorithmPerformance {
     public int getMoveCount() { return moveCount; }
     public void setMoveCount(int moveCount) { this.moveCount = moveCount; }
 
-    public long getExecutionTimeMs() { return executionTimeMs; }
-    public void setExecutionTimeMs(long executionTimeMs) { this.executionTimeMs = executionTimeMs; }
+    public double getExecutionTimeMs() { return executionTimeMs; }
+    public void setExecutionTimeMs(double executionTimeMs) { this.executionTimeMs = executionTimeMs; }
 
     public LocalDateTime getTimestamp() { return timestamp; }
     public void setTimestamp(LocalDateTime timestamp) { this.timestamp = timestamp; }
