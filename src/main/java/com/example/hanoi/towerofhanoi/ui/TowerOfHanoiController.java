@@ -1,22 +1,22 @@
 package com.example.hanoi.towerofhanoi.ui;
 
+import com.example.hanoi.towerofhanoi.enums.GameStatus;
 import com.example.hanoi.towerofhanoi.model.*;
 import com.example.hanoi.towerofhanoi.service.*;
 import javafx.application.Platform;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 
-import java.util.*;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.Timer;
 
 public class TowerOfHanoiController {
 
-    // FXML Components (UI only)
     @FXML private TextField playerNameField;
     @FXML private Label diskCountLabel;
     @FXML private ToggleGroup pegToggleGroup;
@@ -28,55 +28,25 @@ public class TowerOfHanoiController {
     @FXML private Label resultLabel;
     @FXML private Label towerStateLabel;
 
-    // New progress visualization components
-    @FXML private ProgressBar gameProgressBar;
-    @FXML private Label progressPercentage;
-    @FXML private Label completedMovesLabel;
-    @FXML private Label totalMovesLabel;
-    @FXML private Label timeElapsedLabel;
-    @FXML private Label pegAStatus;
-    @FXML private Label pegBStatus;
-    @FXML private Label pegCStatus;
-    @FXML private Label pegDStatus;
-    @FXML private VBox pegDContainer;
-
-    // Timer-related variables
     private LocalDateTime gameStartTime;
     private Timer gameTimer;
     private volatile boolean isTimerRunning = false;
+    private volatile boolean isAnimating = false;
+    private Thread animationThread;
 
-    // Backend service
     private final TowerOfHanoiService gameService = new TowerOfHanoiService();
     private final Random random = new Random();
     private final PegVisualizer pegVisualizer = new PegVisualizer();
     private boolean isGameActive = false;
-
-    // Animation variables
-    private volatile boolean isAnimating = false;
-    private volatile Thread animationThread;
 
     @FXML
     public void initialize() {
         randomizeDisks();
         moveCountField.setDisable(true);
         movesInputField.setDisable(true);
-        statusLabel.setText("Click 'Start New Game' to begin");
+        statusLabel.setText(GameStatus.CLICK_TO_BEGIN.getMessage());
         resultLabel.setText("");
-        towerStateLabel.setText("No game active");
-
-        // Initialize progress visualization
-        gameProgressBar.setProgress(0.0);
-        progressPercentage.setText("0%");
-        completedMovesLabel.setText("0");
-        totalMovesLabel.setText("0");
-        timeElapsedLabel.setText("00:00");
-
-        // Update peg status visualization
-        updatePegStatus(0, 0, 0, 0);
-
-        // Initially hide peg D container for 3-peg games
-        pegDContainer.setVisible(false);
-        pegDContainer.setManaged(false);
+        towerStateLabel.setText(GameStatus.NO_GAME_ACTIVE.getMessage());
     }
 
     @FXML
@@ -87,7 +57,6 @@ public class TowerOfHanoiController {
 
     @FXML
     private void startNewGame() {
-        // Stop any running algorithm animation
         stopAlgorithmAnimation();
 
         if (playerNameField.getText().trim().isEmpty()) {
@@ -108,28 +77,16 @@ public class TowerOfHanoiController {
         GameState initialState = gameService.startNewGame(config);
         updateTowerVisualization(initialState);
         clearResults();
-        resetProgress();
 
         moveCountField.setDisable(false);
         movesInputField.setDisable(false);
 
-        // Show/hide peg D based on peg count
-        boolean showPegD = pegCount == 4;
-        pegDContainer.setVisible(showPegD);
-        pegDContainer.setManaged(showPegD);
-
         String targetPeg = pegCount == 3 ? "C" : "D";
-        statusLabel.setText("Game started! Move all " + diskCount +
-                " disks from A to " + targetPeg);
-        towerStateLabel.setText("All " + diskCount + " disks are on Peg A");
+        statusLabel.setText(GameStatus.GAME_STARTED.getFormattedMessage(diskCount, targetPeg));
+        towerStateLabel.setText(GameStatus.ALL_DISKS_ON_PEG_A.getFormattedMessage(diskCount));
         resultLabel.setText("");
 
-        // Update initial peg status
-        updatePegStatus(diskCount, 0, 0, 0);
-
-        // Start game timer
         startGameTimer();
-
         isGameActive = true;
     }
 
@@ -157,18 +114,43 @@ public class TowerOfHanoiController {
 
             ValidationResult result = gameService.validateSolution(userMoveCount, moves);
 
-            resultLabel.setText(result.getMessage());
             if (result.isValid()) {
-                resultLabel.setStyle("-fx-text-fill: #2BB673;");
+                if (GameStatus.OPTIMAL_SOLUTION_LABEL.name().equals(result.getMessage())) {
+                    resultLabel.setText(GameStatus.OPTIMAL_SOLUTION_LABEL.getFormattedMessage(moves.size()));
+                    resultLabel.setStyle("-fx-text-fill: #2BB673;");
+
+                    Alert successAlert = new Alert(Alert.AlertType.INFORMATION);
+                    successAlert.setTitle(GameStatus.OPTIMAL_SOLUTION_TITLE.getMessage());
+                    successAlert.setHeaderText(GameStatus.OPTIMAL_SOLUTION_HEADER.getMessage());
+                    successAlert.setContentText(GameStatus.OPTIMAL_SOLUTION_CONTENT.getFormattedMessage(moves.size()));
+                    successAlert.showAndWait();
+                } else {
+                    int optimalMoveCount = gameService.getOptimalMoveCount();
+                    resultLabel.setText(GameStatus.NON_OPTIMAL_SOLUTION_LABEL.getFormattedMessage(
+                            moves.size(), optimalMoveCount));
+                    resultLabel.setStyle("-fx-text-fill: #FF5252;");
+
+                    Alert failAlert = new Alert(Alert.AlertType.WARNING);
+                    failAlert.setTitle(GameStatus.NON_OPTIMAL_SOLUTION_TITLE.getMessage());
+                    failAlert.setHeaderText(GameStatus.NON_OPTIMAL_SOLUTION_HEADER.getMessage());
+                    failAlert.setContentText(GameStatus.NON_OPTIMAL_SOLUTION_CONTENT.getFormattedMessage(
+                            userMoveCount, optimalMoveCount));
+                    failAlert.showAndWait();
+                }
+
                 updateTowerVisualization(gameService.getCurrentGameState());
                 moveCountField.setDisable(true);
                 movesInputField.setDisable(true);
                 stopGameTimer();
 
-                // Update progress to 100%
-                updateProgress(moves.size(), moves.size());
-
             } else {
+                Alert alert = new Alert(Alert.AlertType.ERROR);
+                alert.setTitle("Validation Error");
+                alert.setHeaderText(null);
+                alert.setContentText(result.getMessage());
+                alert.showAndWait();
+
+                resultLabel.setText(result.getMessage());
                 resultLabel.setStyle("-fx-text-fill: #FF5252;");
             }
 
@@ -229,17 +211,11 @@ public class TowerOfHanoiController {
 
     private void animateSolution(AlgorithmSolution solution) {
         if (isAnimating) {
-            // If already animating, stop current animation first
             stopAlgorithmAnimation();
         }
 
-        // Reset game state
         gameService.startNewGame(gameService.getCurrentConfig());
         updateTowerVisualization(gameService.getCurrentGameState());
-
-        // Reset progress
-        resetProgress();
-        updateTotalMoves(solution.moveCount());
 
         solutionTextArea.setText(solution.algorithmName() + " Solution\n");
         solutionTextArea.appendText("Total moves: " + solution.moveCount() + "\n\n");
@@ -248,11 +224,8 @@ public class TowerOfHanoiController {
         startGameTimer();
 
         animationThread = new Thread(() -> {
-            AtomicInteger completedMoves = new AtomicInteger(0);
-
             try {
                 for (int i = 0; i < solution.moves().size(); i++) {
-                    // Check if thread was interrupted
                     if (Thread.currentThread().isInterrupted()) {
                         throw new InterruptedException("Animation stopped");
                     }
@@ -261,47 +234,34 @@ public class TowerOfHanoiController {
                     final Move move = solution.moves().get(i);
 
                     gameService.applyMove(move);
-                    completedMoves.incrementAndGet();
 
                     Platform.runLater(() -> {
                         updateTowerVisualization(gameService.getCurrentGameState());
                         solutionTextArea.appendText(moveNumber + ". " + move + "\n");
                         towerStateLabel.setText("Move " + moveNumber + ": " + move);
-
-                        // Update progress
-                        updateProgress(moveNumber, solution.moves().size());
-
-                        // Update peg status
-                        updatePegStatusFromGameState();
                     });
 
-                    // Adaptive speed based on move count
                     int delay = solution.moveCount() > 100 ? 50 :
                             solution.moveCount() > 50 ? 100 :
                                     solution.moveCount() > 20 ? 200 : 400;
                     Thread.sleep(delay);
-
                 }
 
                 Platform.runLater(() -> {
                     statusLabel.setText("Puzzle solved using " + solution.algorithmName());
-                    resultLabel.setText("Algorithm completed in " + solution.moveCount() + " moves");
+                    resultLabel.setText(GameStatus.ALGORITHM_COMPLETED_LABEL.getFormattedMessage(solution.moveCount()));
                     resultLabel.setStyle("-fx-text-fill: #4C6FFF;");
                     moveCountField.setDisable(true);
                     movesInputField.setDisable(true);
                     stopGameTimer();
-
-                    // Final progress update
-                    updateProgress(solution.moves().size(), solution.moves().size());
                     isAnimating = false;
                 });
 
             } catch (InterruptedException e) {
-                // Animation was stopped - this is expected when user starts new game
                 Platform.runLater(() -> {
-                    solutionTextArea.appendText("\n[Animation stopped]\n");
-                    statusLabel.setText("Algorithm animation stopped");
-                    resultLabel.setText("Animation stopped - started new game");
+                    solutionTextArea.appendText(GameStatus.ANIMATION_STOPPED_TEXT.getMessage());
+                    statusLabel.setText(GameStatus.ALGORITHM_ANIMATION_STOPPED.getMessage());
+                    resultLabel.setText(GameStatus.ANIMATION_STOPPED.getMessage());
                     resultLabel.setStyle("-fx-text-fill: #FF5252;");
                     isAnimating = false;
                 });
@@ -313,7 +273,7 @@ public class TowerOfHanoiController {
             }
         });
 
-        animationThread.setDaemon(true); // Make it a daemon thread so it won't prevent JVM exit
+        animationThread.setDaemon(true);
         animationThread.start();
     }
 
@@ -324,99 +284,26 @@ public class TowerOfHanoiController {
 
             Platform.runLater(() -> {
                 if (solutionTextArea != null) {
-                    solutionTextArea.appendText("\n[Animation stopped]\n");
+                    solutionTextArea.appendText(GameStatus.ANIMATION_STOPPED_TEXT.getMessage());
                 }
                 if (statusLabel != null) {
-                    statusLabel.setText("Algorithm animation stopped");
+                    statusLabel.setText(GameStatus.ALGORITHM_ANIMATION_STOPPED.getMessage());
                 }
                 if (resultLabel != null) {
-                    resultLabel.setText("Animation stopped - starting new game");
+                    resultLabel.setText(GameStatus.ANIMATION_STOPPED.getMessage());
                     resultLabel.setStyle("-fx-text-fill: #FF5252;");
                 }
             });
 
-            // Wait a bit for the thread to terminate
             try {
-                animationThread.join(500); // Wait up to 500ms for thread to finish
+                animationThread.join(500);
             } catch (InterruptedException e) {
-                // Ignore interruption during cleanup
             }
         }
-    }
-
-    private void updateTowerVisualization(GameState state) {
-        Platform.runLater(() -> {
-            towerContainer.getChildren().clear();
-
-            List<String> pegNames = getPegNames();
-            for (String pegName : pegNames) {
-                Peg peg = state.getPeg(pegName);
-                if (peg != null) {
-                    towerContainer.getChildren().add(pegVisualizer.createPegVisual(peg));
-                }
-            }
-        });
-    }
-
-    // Progress update methods
-    public void updateProgress(int completedMoves, int totalMoves) {
-        double progress = totalMoves > 0 ? (double) completedMoves / totalMoves : 0.0;
-        Platform.runLater(() -> {
-            gameProgressBar.setProgress(progress);
-            progressPercentage.setText(String.format("%.0f%%", progress * 100));
-            completedMovesLabel.setText(String.valueOf(completedMoves));
-            totalMovesLabel.setText(String.valueOf(totalMoves));
-        });
-    }
-
-    public void updateTotalMoves(int totalMoves) {
-        Platform.runLater(() -> {
-            totalMovesLabel.setText(String.valueOf(totalMoves));
-            completedMovesLabel.setText("0");
-            gameProgressBar.setProgress(0.0);
-            progressPercentage.setText("0%");
-        });
-    }
-
-    public void updatePegStatus(int pegA, int pegB, int pegC, int pegD) {
-        Platform.runLater(() -> {
-            pegAStatus.setText(getPegVisualization(pegA));
-            pegBStatus.setText(getPegVisualization(pegB));
-            pegCStatus.setText(getPegVisualization(pegC));
-            pegDStatus.setText(getPegVisualization(pegD));
-        });
-    }
-
-    private void updatePegStatusFromGameState() {
-        if (!gameService.isGameActive()) return;
-
-        GameState state = gameService.getCurrentGameState();
-        int pegA = state.getPeg("A") != null ? state.getPeg("A").getStack().size() : 0;
-        int pegB = state.getPeg("B") != null ? state.getPeg("B").getStack().size() : 0;
-        int pegC = state.getPeg("C") != null ? state.getPeg("C").getStack().size() : 0;
-        int pegD = gameService.getCurrentConfig().getPegCount() == 4 && state.getPeg("D") != null ?
-                state.getPeg("D").getStack().size() : 0;
-
-        updatePegStatus(pegA, pegB, pegC, pegD);
-    }
-
-    private String getPegVisualization(int diskCount) {
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < diskCount; i++) {
-            sb.append("● ");
-        }
-        for (int i = diskCount; i < 3; i++) {
-            sb.append("○ ");
-        }
-        return sb.toString().trim();
-    }
-
-    public void updateTimeElapsed(String time) {
-        Platform.runLater(() -> timeElapsedLabel.setText(time));
     }
 
     private void startGameTimer() {
-        stopGameTimer(); // Stop any existing timer
+        stopGameTimer();
         gameStartTime = LocalDateTime.now();
         isTimerRunning = true;
 
@@ -432,9 +319,8 @@ public class TowerOfHanoiController {
                 Duration duration = Duration.between(gameStartTime, LocalDateTime.now());
                 long seconds = duration.getSeconds();
                 String timeString = String.format("%02d:%02d", seconds / 60, seconds % 60);
-                updateTimeElapsed(timeString);
             }
-        }, 0, 1000); // Update every second
+        }, 0, 1000);
     }
 
     private void stopGameTimer() {
@@ -445,14 +331,17 @@ public class TowerOfHanoiController {
         }
     }
 
-    private void resetProgress() {
+    private void updateTowerVisualization(GameState state) {
         Platform.runLater(() -> {
-            gameProgressBar.setProgress(0.0);
-            progressPercentage.setText("0%");
-            completedMovesLabel.setText("0");
-            totalMovesLabel.setText("0");
-            timeElapsedLabel.setText("00:00");
-            stopGameTimer();
+            towerContainer.getChildren().clear();
+
+            List<String> pegNames = getPegNames();
+            for (String pegName : pegNames) {
+                Peg peg = state.getPeg(pegName);
+                if (peg != null) {
+                    towerContainer.getChildren().add(pegVisualizer.createPegVisual(peg));
+                }
+            }
         });
     }
 

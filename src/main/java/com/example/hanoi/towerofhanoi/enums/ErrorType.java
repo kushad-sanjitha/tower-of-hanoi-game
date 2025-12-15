@@ -28,10 +28,6 @@ public enum ErrorType {
         return title;
     }
 
-    public String getMessageTemplate() {
-        return messageTemplate;
-    }
-
     public String getFormattedMessage(Object... args) {
         return String.format(messageTemplate, args);
     }
